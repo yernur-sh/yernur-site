@@ -1,0 +1,35 @@
+    <section class="hero" aria-labelledby="page-title">
+      <h1 id="page-title">{{about.name}}</h1>
+      <p class="lead">{{about.lead}}</p>
+      <p>{{about.freelance}}</p>
+      <p class="actions">
+        <a class="button button--primary" href="{{@link.contact}}#request">{{about.ctaRequest}}</a>
+        <a class="button" href="https://github.com/yernur-sh" target="_blank" rel="noopener noreferrer">{{about.ctaGithub}}<span class="visually-hidden"> {{contact.newTab}}</span></a>
+      </p>
+    </section>
+
+    <section class="section" aria-labelledby="explore-title">
+      <h2 id="explore-title">{{home.heading}}</h2>
+      <ul class="cards cards--links">
+        <li class="card">
+          <h3><a href="{{@link.education}}">{{nav.education}}</a></h3>
+          <p>{{home.education}}</p>
+        </li>
+        <li class="card">
+          <h3><a href="{{@link.journey}}">{{nav.journey}}</a></h3>
+          <p>{{home.journey}}</p>
+        </li>
+        <li class="card">
+          <h3><a href="{{@link.projects}}">{{nav.projects}}</a></h3>
+          <p>{{home.projects}}</p>
+        </li>
+        <li class="card">
+          <h3><a href="{{@link.life}}">{{nav.life}}</a></h3>
+          <p>{{home.life}}</p>
+        </li>
+        <li class="card">
+          <h3><a href="{{@link.contact}}">{{nav.contact}}</a></h3>
+          <p>{{home.contact}}</p>
+        </li>
+      </ul>
+    </section>

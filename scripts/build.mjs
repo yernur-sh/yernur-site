@@ -1,4 +1,5 @@
-// Build script: renders src/template.html with src/content/{kk,ru,en}.json into dist/.
+// Build script: renders every page (src/pages/<id>.html inside the layout src/template.html) with
+// src/content/{kk,ru,en}.json into dist/<lang>/<page>/index.html.
 // This file only reads sources, writes dist/ and copies assets; all HTML is produced by the pure functions in
 // scripts/lib/render.mjs. Node.js built-in modules only.
 //   npm run build                                   # local build, no hreflang links (SITE_URL not set)
@@ -8,7 +9,7 @@ import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { LANGUAGES, checkKeys, languagePage, rootPage, notFoundPage, HTACCESS } from './lib/render.mjs';
+import { LANGUAGES, PAGES, checkKeys, languagePage, rootPage, notFoundPage, HTACCESS } from './lib/render.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.join(ROOT, 'src');
@@ -28,7 +29,14 @@ async function readJson(file) {
  */
 export async function build({ siteUrl = process.env.SITE_URL || '', outDir = DIST } = {}) {
   const out = path.resolve(outDir);
-  const template = await readFile(path.join(SRC, 'template.html'), 'utf8');
+  const layout = await readFile(path.join(SRC, 'template.html'), 'utf8');
+  const bodies = {};
+  for (const { id } of PAGES) {
+    const file = path.join(SRC, 'pages', `${id}.html`);
+    bodies[id] = await readFile(file, 'utf8').catch((err) => {
+      throw new Error(`Cannot read ${path.relative(ROOT, file)}: ${err.message}`);
+    });
+  }
   const contents = {};
   for (const { code } of LANGUAGES) {
     contents[code] = await readJson(path.join(SRC, 'content', `${code}.json`));
@@ -50,7 +58,9 @@ export async function build({ siteUrl = process.env.SITE_URL || '', outDir = DIS
   };
 
   for (const { code } of LANGUAGES) {
-    await write(path.join(code, 'index.html'), languagePage(template, contents[code], code, siteUrl));
+    for (const { id, slug } of PAGES) {
+      await write(path.join(code, slug, 'index.html'), languagePage(layout, bodies[id], contents[code], code, id, siteUrl));
+    }
   }
   await write('index.html', rootPage(contents, siteUrl));
   await write('404.html', notFoundPage(contents));

@@ -1,0 +1,23 @@
+    <section class="page-intro" aria-labelledby="page-title">
+      <h1 id="page-title">{{projects.heading}}</h1>
+      <p class="lead">{{projects.intro}}</p>
+    </section>
+
+    <div class="section">
+      <article class="card card--project" aria-labelledby="synyp-title">
+        <h2 id="synyp-title" class="project-name">{{projects.synyp.title}}</h2>
+        <p>{{projects.synyp.lead}}</p>
+        <h3>{{projects.synyp.featuresLabel}}</h3>
+        <ul class="list">
+          <li>{{projects.synyp.f1}}</li>
+          <li>{{projects.synyp.f2}}</li>
+          <li>{{projects.synyp.f3}}</li>
+          <li>{{projects.synyp.f4}}</li>
+        </ul>
+      </article>
+      <article class="card" aria-labelledby="freelance-title">
+        <h2 id="freelance-title">{{projects.freelance.title}}</h2>
+        <p>{{projects.freelance.text}}</p>
+        <p class="actions"><a class="button button--primary" href="{{@link.contact}}#request">{{about.ctaRequest}}</a></p>
+      </article>
+    </div>

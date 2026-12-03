@@ -1,19 +1,36 @@
 // Pure rendering for the build: no file-system access, no process state. Everything here takes values and returns
 // strings, so it can be unit-tested directly. scripts/build.mjs does the reading, writing and copying.
 
-/** Languages in switcher order. The first one is the default: <html lang> of the root chooser and 404 page. */
+/** Languages in switcher order (KK | RU | EN). */
 export const LANGUAGES = [
   { code: 'kk', label: 'KK', name: 'Қазақша' },
   { code: 'ru', label: 'RU', name: 'Русский' },
   { code: 'en', label: 'EN', name: 'English' },
 ];
 
+/** Default language: "/" opens it, and the root fallback page and the 404 page are written in it. */
+export const DEFAULT_LANG = 'en';
+
 /**
- * Content-Security-Policy. The site needs no inline script or style and loads only its own files, so the policy is
- * strict. CSP_META goes into every page as <meta http-equiv> (works even if the host ignores .htaccess headers);
- * frame-ancestors is not allowed in a <meta> policy, so it is only in the HTTP header (HTACCESS below).
+ * Pages of every language, in header-navigation order. `slug` is the folder below /<lang>/ (same in every
+ * language); the page body template is src/pages/<id>.html and its texts are under `pages.<id>` / `nav.<id>`.
  */
-export const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'";
+export const PAGES = [
+  { id: 'home', slug: '' },
+  { id: 'education', slug: 'education/' },
+  { id: 'journey', slug: 'journey/' },
+  { id: 'projects', slug: 'projects/' },
+  { id: 'life', slug: 'life/' },
+  { id: 'contact', slug: 'contact/' },
+];
+
+/**
+ * Content-Security-Policy. The site needs no inline script or style and loads only its own files (including the
+ * self-hosted Montserrat font), so the policy is strict. CSP_META goes into every page as <meta http-equiv> (works
+ * even if the host ignores .htaccess headers); frame-ancestors is not allowed in a <meta> policy, so it is only in
+ * the HTTP header (HTACCESS below).
+ */
+export const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'";
 export const CSP_HEADER = `${CSP}; frame-ancestors 'none'`;
 export const CSP_META = `  <meta http-equiv="Content-Security-Policy" content="${CSP}">`;
 
@@ -88,76 +105,108 @@ export function render(template, strings, raw = {}) {
   });
 }
 
+/** The page object for an id; throws for an unknown page. */
+export function pageById(id) {
+  const page = PAGES.find((p) => p.id === id);
+  if (!page) throw new Error(`Unknown page "${id}".`);
+  return page;
+}
+
+/** Relative path from a page's folder to the site root: "../" for /<lang>/, "../../" for /<lang>/<page>/. */
+export function rootPrefix(pageId) {
+  return pageById(pageId).slug ? '../../' : '../';
+}
+
 /**
- * <link rel="alternate" hreflang> tags. Relative with the given prefix, absolute when siteUrl is given.
- * The pages only use the absolute form (see pageAlternates): search engines ignore relative hreflang URLs.
+ * <link rel="alternate" hreflang> tags for one page. Relative with the given prefix, absolute when siteUrl is
+ * given. x-default is the page in the default language (English). The pages only use the absolute form (see
+ * pageAlternates): search engines ignore relative hreflang URLs.
  */
-export function alternateLinks(siteUrl = '', prefix = '../') {
+export function alternateLinks(siteUrl = '', prefix = '../', pageId = 'home') {
+  const { slug } = pageById(pageId);
   const base = siteUrl ? siteUrl.replace(/\/+$/, '') + '/' : prefix;
   const links = LANGUAGES.map(
-    ({ code }) => `  <link rel="alternate" hreflang="${code}" href="${escapeHtml(base + code + '/')}">`,
+    ({ code }) => `  <link rel="alternate" hreflang="${code}" href="${escapeHtml(base + code + '/' + slug)}">`,
   );
-  links.push(`  <link rel="alternate" hreflang="x-default" href="${escapeHtml(base)}">`);
+  links.push(`  <link rel="alternate" hreflang="x-default" href="${escapeHtml(base + DEFAULT_LANG + '/' + slug)}">`);
   return links.join('\n');
 }
 
 /** hreflang alternates for a page: absolute links when the site URL is known, otherwise none at all. */
-export function pageAlternates(siteUrl = '') {
-  return siteUrl ? alternateLinks(siteUrl) : '';
+export function pageAlternates(siteUrl = '', pageId = 'home') {
+  return siteUrl ? alternateLinks(siteUrl, '', pageId) : '';
 }
 
-/** Language switcher list. Links are plain; site.js adds the current #section on click. */
-export function languageSwitch(currentLang, prefix = '../') {
+/**
+ * Language switcher list: each link opens the SAME page in that language. The current language is marked with
+ * aria-current="true". site.js adds a kept #fragment (e.g. #request) on click.
+ */
+export function languageSwitch(currentLang, pageId = 'home', root = rootPrefix(pageId)) {
+  const { slug } = pageById(pageId);
   const items = LANGUAGES.map(({ code, label, name }) => {
     const current = code === currentLang ? ' aria-current="true"' : '';
-    return `        <li><a href="${prefix}${code}/" hreflang="${code}" lang="${code}" data-lang-link${current}>${label}<span class="visually-hidden"> — ${escapeHtml(name)}</span></a></li>`;
+    return `        <li><a href="${root}${code}/${slug}" hreflang="${code}" lang="${code}" data-lang-link${current}>${label}<span class="visually-hidden"> — ${escapeHtml(name)}</span></a></li>`;
   });
   return `      <ul>\n${items.join('\n')}\n      </ul>`;
 }
 
+/** Header navigation to every page of one language; the current page gets aria-current="page". */
+export function siteNav(strings, lang, pageId = 'home', root = rootPrefix(pageId)) {
+  pageById(pageId);
+  const items = PAGES.map(({ id, slug }) => {
+    const current = id === pageId ? ' aria-current="page"' : '';
+    const label = lookup(strings, `nav.${id}`);
+    if (typeof label !== 'string') throw new Error(`Missing content key "nav.${id}" used in the navigation.`);
+    return `        <li><a href="${root}${lang}/${slug}"${current}>${escapeHtml(label)}</a></li>`;
+  });
+  return `      <ul>\n${items.join('\n')}\n      </ul>`;
+}
+
+/** Relative links from one page to every page of the same language: { 'link.home': '../', 'link.contact': ... }. */
+export function pageLinks(lang, pageId) {
+  const root = rootPrefix(pageId);
+  return Object.fromEntries(PAGES.map(({ id, slug }) => [`link.${id}`, `${root}${lang}/${slug}`]));
+}
+
 /**
- * Root page "/": a small language chooser, no automatic redirect. Every text appears in all three languages, each
- * marked with its own lang attribute; each link points to that language's page.
+ * Root page "/" (dist/index.html). The server redirects "/" to /en/ (.htaccess, scripts/serve.mjs); if a host
+ * ignores that redirect, this short English page sends the visitor to en/ with a meta refresh (allowed by the CSP,
+ * no script) and also offers plain links to en/, kk/ and ru/.
  */
 export function rootPage(contents, siteUrl = '') {
-  const [first] = LANGUAGES;
-  const title = LANGUAGES.map(({ code }) => contents[code].about.name).join(' · ');
-  const heading = LANGUAGES.map(({ code }) => `<span lang="${code}">${escapeHtml(contents[code].about.name)}</span>`).join(' · ');
-  const choose = LANGUAGES.map(({ code }) => `<span lang="${code}">${escapeHtml(contents[code].root.choose)}</span>`).join(' · ');
-  const choices = LANGUAGES.map(
-    ({ code, name }) =>
-      `      <li><a class="button" href="${code}/" hreflang="${code}" lang="${code}">${escapeHtml(name)}</a> <span lang="${code}">${escapeHtml(contents[code].root.lead)}</span></li>`,
-  ).join('\n');
+  const t = contents[DEFAULT_LANG];
+  const others = LANGUAGES.filter(({ code }) => code !== DEFAULT_LANG)
+    .map(({ code, name }) => `<a href="${code}/" hreflang="${code}" lang="${code}">${escapeHtml(name)}</a>`)
+    .join(' · ');
   return `<!doctype html>
-<html lang="${first.code}">
+<html lang="${DEFAULT_LANG}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
 ${CSP_META}
-  <title>${escapeHtml(title)}</title>
-  <meta name="description" content="${escapeHtml(contents[first.code].meta.description)}">
-  <meta name="color-scheme" content="dark">
-${pageAlternates(siteUrl)}
+  <meta http-equiv="refresh" content="0; url=${DEFAULT_LANG}/">
+  <title>${escapeHtml(t.pages.home.title)}</title>
+  <meta name="description" content="${escapeHtml(t.pages.home.description)}">
+  <meta name="color-scheme" content="light">
+${pageAlternates(siteUrl, 'home')}
   <link rel="stylesheet" href="assets/css/main.css">
 </head>
 <body class="page-simple">
   <main id="content" class="simple">
-    <p class="cmd" aria-hidden="true">ls /</p>
-    <h1>${heading}</h1>
-    <p class="choose">${choose}</p>
-    <ul class="choices">
-${choices}
-    </ul>
+    <h1>${escapeHtml(t.about.name)}</h1>
+    <p>${escapeHtml(t.root.redirect)}</p>
+    <p><a class="button button--primary" href="${DEFAULT_LANG}/" hreflang="${DEFAULT_LANG}">${escapeHtml(t.root.continue)}</a></p>
+    <p class="other-languages">${escapeHtml(t.header.langLabel)}: ${others}</p>
   </main>
 </body>
 </html>
 `;
 }
 
+/** 404 page: English first (default language), then the same text in Kazakh and Russian, each with its own lang. */
 export function notFoundPage(contents) {
-  const [first] = LANGUAGES;
-  const title = LANGUAGES.map(({ code }) => contents[code].notFound.title).join(' · ');
-  const blocks = LANGUAGES.map(({ code }) => {
+  const ordered = [DEFAULT_LANG, ...LANGUAGES.map(({ code }) => code).filter((code) => code !== DEFAULT_LANG)];
+  const blocks = ordered.map((code) => {
     const t = contents[code].notFound;
     return `    <section class="card" lang="${code}">
       <h2>${escapeHtml(t.title)}</h2>
@@ -167,19 +216,18 @@ export function notFoundPage(contents) {
   }).join('\n');
   // Absolute asset paths: this page is served for any missing URL at any depth.
   return `<!doctype html>
-<html lang="${first.code}">
+<html lang="${DEFAULT_LANG}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
 ${CSP_META}
-  <title>${escapeHtml(title)}</title>
-  <meta name="color-scheme" content="dark">
+  <title>${escapeHtml(contents[DEFAULT_LANG].notFound.title)}</title>
+  <meta name="color-scheme" content="light">
   <link rel="stylesheet" href="/assets/css/main.css">
 </head>
 <body class="page-simple">
   <main id="content" class="simple">
-    <p class="cmd" aria-hidden="true">404</p>
     <h1>404</h1>
 ${blocks}
   </main>
@@ -192,11 +240,15 @@ export const HTACCESS = `# Generated by scripts/build.mjs
 Options -Indexes
 DirectoryIndex index.html
 
-# Force HTTPS (InfinityFree sits behind a proxy, so check both signals)
 RewriteEngine On
+
+# Force HTTPS (InfinityFree sits behind a proxy, so check both signals)
 RewriteCond %{HTTPS} off
 RewriteCond %{HTTP:X-Forwarded-Proto} !https
 RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+# English is the default language: "/" opens /${DEFAULT_LANG}/ (index.html also refreshes to ${DEFAULT_LANG}/ if this is ignored)
+RewriteRule ^$ https://%{HTTP_HOST}/${DEFAULT_LANG}/ [L,R=302]
 
 # Security headers (the same CSP is also a <meta> tag in every page, without frame-ancestors)
 <IfModule mod_headers.c>
@@ -206,22 +258,37 @@ RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
   Header always set Strict-Transport-Security "max-age=31536000"
 </IfModule>
 
-# UTF-8 for text files
+# UTF-8 for text files; WOFF2 for the self-hosted font
 AddDefaultCharset UTF-8
 AddCharset UTF-8 .html .css .js .json .txt
+AddType font/woff2 .woff2
 
 # Custom 404 page
 ErrorDocument 404 /404.html
 `;
 
-/** Render one language page from the template; throws if a placeholder is left unreplaced. */
-export function languagePage(template, strings, code, siteUrl = '') {
-  const html = render(template, strings, {
+/**
+ * Render one page of one language: the page body (src/pages/<id>.html) inside the layout (src/template.html).
+ * Throws if a placeholder is left unreplaced.
+ * @param {string} layout  src/template.html (contains {{@main}})
+ * @param {string} body    src/pages/<pageId>.html
+ */
+export function languagePage(layout, body, strings, code, pageId = 'home', siteUrl = '') {
+  const page = pageById(pageId);
+  const root = rootPrefix(pageId);
+  const pageStrings = { ...strings, page: strings.pages?.[pageId] };
+  const raw = {
     lang: code,
     csp: CSP_META,
-    alternates: pageAlternates(siteUrl),
-    langSwitch: languageSwitch(code),
-  });
-  if (/\{\{|\}\}/.test(html)) throw new Error(`Unreplaced placeholder left in ${code}/index.html.`);
+    root,
+    page: pageId,
+    alternates: pageAlternates(siteUrl, pageId),
+    langSwitch: languageSwitch(code, pageId, root),
+    siteNav: siteNav(strings, code, pageId, root),
+    ...pageLinks(code, pageId),
+  };
+  const main = render(body, pageStrings, raw);
+  const html = render(layout, pageStrings, { ...raw, main });
+  if (/\{\{|\}\}/.test(html)) throw new Error(`Unreplaced placeholder left in ${code}/${page.slug}index.html.`);
   return html;
 }

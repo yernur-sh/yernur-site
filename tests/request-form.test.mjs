@@ -60,7 +60,8 @@ const CODE_TO_KEY = {
 test('U-11 [FR-01, FR-11, AC-08] every validation code has a localized message in kk, ru and en that matches LIMITS', async () => {
   const contents = await loadContents();
   const formJs = await readFile(path.join(ROOT, 'src', 'assets', 'js', 'request-form.js'), 'utf8');
-  const template = await readFile(path.join(ROOT, 'src', 'template.html'), 'utf8');
+  // Run 6: the form lives in the contact page body (src/pages/contact.html).
+  const template = await readFile(path.join(ROOT, 'src', 'pages', 'contact.html'), 'utf8');
   // Every code the validator can return must be wired in the JS and in the template data-* attributes.
   for (const code of Object.keys(CODE_TO_KEY)) {
     assert.ok(formJs.includes(`${code}:`), `MESSAGE_ATTR has no entry for ${code}`);

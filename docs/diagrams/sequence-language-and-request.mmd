@@ -1,24 +1,26 @@
 sequenceDiagram
-    title Visitor switches language and sends a project request
+    title Visitor opens the site, moves between pages, switches language and sends a project request
     actor V as Visitor
     participant B as Browser
     participant H as InfinityFree (HTTPS, static files)
     participant JS as site.js / request-form.js (optional)
     participant G as GitHub (new tab)
 
-    V->>B: Open https://subdomain/ (root)
+    V->>B: Open https://subdomain/
     B->>H: GET /
-    H-->>B: index.html (language chooser in kk/ru/en, no redirect)
-    V->>B: Choose "English"
+    H-->>B: 302 Location: /en/ (.htaccess)
     B->>H: GET /en/
-    H-->>B: en/index.html + main.css + site.js + request-form.js
-    V->>B: Click "Projects" in nav
-    B->>B: Scroll to #projects
-    V->>B: Click "RU" in language switch
-    JS->>B: site.js appends current hash (#projects) to the link
-    B->>H: GET /ru/#projects
-    H-->>B: ru/index.html
-    B->>B: Scroll to #projects (Russian)
+    H-->>B: en/index.html + main.css + site.js + request-form.js + the Montserrat subsets the page uses
+    Note over B,H: If the redirect is ignored, /index.html refreshes to en/ (meta refresh, no script)
+    V->>B: Click "Projects" in the header
+    B->>H: GET /en/projects/
+    H-->>B: en/projects/index.html ("Projects" has aria-current="page")
+    V->>B: Click "RU" in the language switch
+    B->>H: GET /ru/projects/ (same page in Russian)
+    H-->>B: ru/projects/index.html (+ Montserrat cyrillic 400/700 if not cached yet)
+    V->>B: Click "Заказать проект"
+    B->>H: GET /ru/contact/#request
+    H-->>B: ru/contact/index.html, scroll to the form
     V->>B: Fill request form and press Submit
     JS->>JS: request-form.js validates fields
     alt invalid input

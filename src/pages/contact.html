@@ -1,0 +1,63 @@
+    <section class="page-intro" aria-labelledby="page-title">
+      <h1 id="page-title">{{contact.heading}}</h1>
+      <p class="lead">{{contact.intro}}</p>
+      <p class="github card">
+        <span class="github__label">{{contact.githubLabel}}:</span>
+        <a href="https://github.com/yernur-sh" target="_blank" rel="noopener noreferrer">{{contact.githubText}}<span class="visually-hidden"> {{contact.newTab}}</span></a>
+      </p>
+    </section>
+
+    <section id="request" class="section request" aria-labelledby="request-title">
+      <h2 id="request-title">{{request.heading}}</h2>
+      <p>{{request.intro}}</p>
+
+      <!-- Shown until request-form.js starts (so also when JS is off or the script fails to load). -->
+      <p class="notice" id="req-fallback">{{request.noscript}}
+        <a href="https://github.com/yernur-sh/yernur-site/issues/new" target="_blank" rel="noopener noreferrer">{{request.noscriptLink}}<span class="visually-hidden"> {{contact.newTab}}</span></a></p>
+
+      <form class="request-form" id="request-form"
+        data-msg-summary="{{request.errors.summary}}"
+        data-msg-name-required="{{request.errors.nameRequired}}"
+        data-msg-name-too-short="{{request.errors.nameTooShort}}"
+        data-msg-name-too-long="{{request.errors.nameTooLong}}"
+        data-msg-type-required="{{request.errors.typeRequired}}"
+        data-msg-description-required="{{request.errors.descriptionRequired}}"
+        data-msg-description-too-short="{{request.errors.descriptionTooShort}}"
+        data-msg-description-too-long="{{request.errors.descriptionTooLong}}"
+        data-msg-success="{{request.success}}"
+        data-msg-success-link-intro="{{request.successLinkIntro}}"
+        data-msg-success-link="{{request.successLink}}"
+        data-issue-title-prefix="{{request.issue.titlePrefix}}"
+        data-issue-name="{{request.issue.name}}"
+        data-issue-type="{{request.issue.type}}"
+        data-issue-description="{{request.issue.description}}"
+        data-issue-footer="{{request.issue.footer}}">
+        <div class="field">
+          <label for="req-name">{{request.nameLabel}}</label>
+          <p class="hint" id="req-name-hint">{{request.nameHint}}</p>
+          <input id="req-name" name="name" type="text" autocomplete="nickname" required aria-describedby="req-name-hint req-name-error">
+          <p class="field-error" id="req-name-error" hidden></p>
+        </div>
+        <div class="field">
+          <label for="req-type">{{request.typeLabel}}</label>
+          <select id="req-type" name="type" required aria-describedby="req-type-error">
+            <option value="">{{request.typePlaceholder}}</option>
+            <option value="website">{{request.typeWebsite}}</option>
+            <option value="mobile">{{request.typeMobile}}</option>
+            <option value="other">{{request.typeOther}}</option>
+          </select>
+          <p class="field-error" id="req-type-error" hidden></p>
+        </div>
+        <div class="field">
+          <label for="req-description">{{request.descriptionLabel}}</label>
+          <p class="hint" id="req-description-hint">{{request.descriptionHint}}</p>
+          <textarea id="req-description" name="description" rows="5" required aria-describedby="req-description-hint req-description-error"></textarea>
+          <p class="field-error" id="req-description-error" hidden></p>
+        </div>
+        <p class="warning" id="req-warning">{{request.publicWarning}}</p>
+        <p class="form-actions">
+          <button class="button button--primary" type="submit" disabled aria-describedby="req-warning">{{request.submit}}</button>
+        </p>
+        <div class="status" id="req-status" role="status" aria-live="polite"></div>
+      </form>
+    </section>

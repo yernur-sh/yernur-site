@@ -1,4 +1,5 @@
-// Unit tests for scripts/lib/render.mjs and the scripts/build.mjs CLI: escapeHtml, lookup, render, checkKeys, language switch and build failures.
+// Unit tests for scripts/lib/render.mjs and the scripts/build.mjs CLI: escapeHtml, lookup, render, checkKeys, pages,
+// header navigation, language switch, build failures, the self-hosted font and the absence of the old terminal look.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
@@ -16,10 +17,22 @@ import {
   render,
   alternateLinks,
   languageSwitch,
+  siteNav,
+  pageLinks,
+  rootPrefix,
+  PAGES,
+  DEFAULT_LANG,
 } from '../scripts/lib/render.mjs';
 import { ROOT, LANGS, loadContents, CYRILLIC, KAZAKH_LETTERS } from './helpers.mjs';
 
 const run = promisify(execFile);
+
+/** The layout and every page body: all templates that the build renders. */
+async function readTemplates() {
+  const files = { 'template.html': await readFile(path.join(ROOT, 'src', 'template.html'), 'utf8') };
+  for (const { id } of PAGES) files[`pages/${id}.html`] = await readFile(path.join(ROOT, 'src', 'pages', `${id}.html`), 'utf8');
+  return files;
+}
 
 test('U-01 [NFR-05] escapeHtml escapes & < > " \' and keeps Cyrillic/Kazakh text unchanged', () => {
   assert.equal(escapeHtml('<script>alert("x")</script>'), '&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;');
@@ -30,9 +43,10 @@ test('U-01 [NFR-05] escapeHtml escapes & < > " \' and keeps Cyrillic/Kazakh text
   assert.equal(escapeHtml(''), '');
 });
 
-test('U-02 [FR-01, FR-02] language list (kk default, ru, en) and dotted-key lookup', () => {
-  assert.deepEqual(LANGUAGES.map((l) => l.code), ['kk', 'ru', 'en'], 'kk is first = default language');
+test('U-02 [FR-01, FR-02, FR-03] language list (switch order kk, ru, en; default en) and dotted-key lookup', () => {
+  assert.deepEqual(LANGUAGES.map((l) => l.code), ['kk', 'ru', 'en'], 'switch order KK | RU | EN');
   assert.deepEqual(LANGUAGES.map((l) => l.label), ['KK', 'RU', 'EN']);
+  assert.equal(DEFAULT_LANG, 'en', 'English is the default language (run 6, owner feedback)');
   const obj = { request: { errors: { nameRequired: 'X' } }, skip: 'S' };
   assert.equal(lookup(obj, 'request.errors.nameRequired'), 'X');
   assert.equal(lookup(obj, 'skip'), 'S');
@@ -87,16 +101,32 @@ test('U-05 [AC-02, FR-01, AC-01] real content: same keys in kk/ru/en, every temp
   const keys = checkKeys(contents); // throws if anything is missing or empty
   assert.ok(keys.length > 100, `expected many keys, got ${keys.length}`);
 
-  const template = await readFile(path.join(ROOT, 'src', 'template.html'), 'utf8');
-  const used = [...template.matchAll(/\{\{\s*([\w.-]+)\s*\}\}/g)].map((m) => m[1]);
+  const templates = await readTemplates();
+  const used = new Set();
+  for (const text of Object.values(templates)) {
+    for (const m of text.matchAll(/\{\{\s*([\w.-]+)\s*\}\}/g)) used.add(m[1]);
+  }
   for (const lang of LANGS) {
     for (const key of used) {
-      assert.equal(typeof lookup(contents[lang], key), 'string', `[${lang}] template key "${key}" missing`);
+      // {{page.*}} is the current page's pages.<id> entry (set by languagePage).
+      const keysToCheck = key.startsWith('page.') ? PAGES.map(({ id }) => `pages.${id}.${key.slice(5)}`) : [key];
+      for (const k of keysToCheck) assert.equal(typeof lookup(contents[lang], k), 'string', `[${lang}] template key "${k}" missing`);
     }
   }
+  // Run 6: no unused keys are kept. Every key is used by a template, by the header navigation (nav.<page>), by
+  // the root page (root.*) or by the 404 page (notFound.*).
+  const usedPrefixes = [...used].map((k) => (k.startsWith('page.') ? null : k)).filter(Boolean);
+  for (const key of keys) {
+    const ok = usedPrefixes.includes(key) || /^pages\.\w+\.(title|description)$/.test(key) || /^nav\.\w+$/.test(key)
+      || /^(root|notFound)\./.test(key) || key === 'header.langLabel';
+    assert.ok(ok, `content key "${key}" is not used anywhere`);
+  }
+  for (const { id } of PAGES) assert.equal(typeof lookup(contents.en, `nav.${id}`), 'string', `nav.${id}`);
+  assert.deepEqual(Object.keys(contents.en.nav), PAGES.map((p) => p.id), 'one nav label per page, in page order');
+  assert.deepEqual(Object.keys(contents.en.pages), PAGES.map((p) => p.id), 'one title/description per page');
 
   // Visible UI texts (navigation, buttons, headings, messages) must really be translated, not copied from English.
-  const mustDiffer = keys.filter((k) => /^(nav|request|footer|skip|meta|education\.heading|timeline\.heading|courses\.heading|projects\.heading|life\.heading|contact\.heading)/.test(k));
+  const mustDiffer = keys.filter((k) => /^(nav|request|footer|skip|pages|home|header|root|education\.(heading|intro)|timeline\.heading|courses\.heading|projects\.(heading|intro)|life\.heading|contact\.heading)/.test(k));
   for (const key of mustDiffer) {
     const en = lookup(contents.en, key);
     for (const lang of ['kk', 'ru']) {
@@ -113,7 +143,8 @@ test('U-05 [AC-02, FR-01, AC-01] real content: same keys in kk/ru/en, every temp
   assert.doesNotMatch(JSON.stringify(contents.ru), KAZAKH_LETTERS, 'ru.json should not contain Kazakh-only letters');
 });
 
-test('U-06 [FR-02, FR-03, FR-01] languageSwitch and alternateLinks mark current language and hreflang', () => {
+test('U-06 [FR-02, FR-03, FR-01] languageSwitch goes to the same page in the other language; alternateLinks per page', () => {
+  // Home page (/ru/): links one level up.
   const html = languageSwitch('ru');
   for (const { code, label } of LANGUAGES) {
     assert.match(html, new RegExp(`href="\\.\\./${code}/" hreflang="${code}" lang="${code}" data-lang-link`));
@@ -122,13 +153,52 @@ test('U-06 [FR-02, FR-03, FR-01] languageSwitch and alternateLinks mark current 
   assert.equal((html.match(/aria-current="true"/g) || []).length, 1, 'exactly one current language');
   assert.match(html, /href="\.\.\/ru\/"[^>]*aria-current="true"/);
   assert.match(html, /Русский/);
+  // Run 6: on every other page the switch opens the same page in the other language (/ru/journey/ -> /kk/journey/).
+  for (const { id, slug } of PAGES.filter((p) => p.slug)) {
+    const sub = languageSwitch('kk', id);
+    for (const { code } of LANGUAGES) {
+      assert.ok(sub.includes(`href="../../${code}/${slug}" hreflang="${code}"`), `${id}: ${code} link to the same page`);
+    }
+    assert.match(sub, new RegExp(`href="\\.\\./\\.\\./kk/${slug}"[^>]*aria-current="true"`));
+  }
+  assert.throws(() => languageSwitch('en', 'nope'), /Unknown page "nope"/);
 
   const rel = alternateLinks();
   assert.match(rel, /hreflang="kk" href="\.\.\/kk\/"/);
-  assert.match(rel, /hreflang="x-default" href="\.\.\/"/);
+  assert.match(rel, /hreflang="x-default" href="\.\.\/en\/"/, 'x-default is the English page');
   const abs = alternateLinks('https://example.test///');
   assert.match(abs, /hreflang="en" href="https:\/\/example\.test\/en\/"/);
-  assert.match(abs, /hreflang="x-default" href="https:\/\/example\.test\/"/);
+  assert.match(abs, /hreflang="x-default" href="https:\/\/example\.test\/en\/"/);
+  const absPage = alternateLinks('https://example.test', '', 'journey');
+  for (const code of ['kk', 'ru', 'en']) assert.ok(absPage.includes(`hreflang="${code}" href="https://example.test/${code}/journey/"`), `journey ${code}`);
+  assert.ok(absPage.includes('hreflang="x-default" href="https://example.test/en/journey/"'));
+});
+
+test('U-29 [FR-02, FR-13, FR-14] six pages per language; header navigation links every page and marks the current one with aria-current="page"', async () => {
+  assert.deepEqual(PAGES.map((p) => [p.id, p.slug]), [
+    ['home', ''], ['education', 'education/'], ['journey', 'journey/'], ['projects', 'projects/'], ['life', 'life/'], ['contact', 'contact/'],
+  ]);
+  assert.equal(rootPrefix('home'), '../');
+  assert.equal(rootPrefix('contact'), '../../');
+  assert.deepEqual(pageLinks('kk', 'life'), {
+    'link.home': '../../kk/', 'link.education': '../../kk/education/', 'link.journey': '../../kk/journey/',
+    'link.projects': '../../kk/projects/', 'link.life': '../../kk/life/', 'link.contact': '../../kk/contact/',
+  });
+  const contents = await loadContents();
+  for (const lang of LANGS) {
+    for (const { id: current } of PAGES) {
+      const nav = siteNav(contents[lang], lang, current);
+      const links = [...nav.matchAll(/<a href="([^"]+)"( aria-current="page")?>([^<]+)<\/a>/g)];
+      assert.equal(links.length, PAGES.length, `[${lang}/${current}] one link per page`);
+      const prefix = rootPrefix(current);
+      links.forEach(([, href, cur, text], i) => {
+        assert.equal(href, `${prefix}${lang}/${PAGES[i].slug}`, `[${lang}/${current}] href of ${PAGES[i].id}`);
+        assert.equal(text, escapeHtml(contents[lang].nav[PAGES[i].id]));
+        assert.equal(Boolean(cur), PAGES[i].id === current, `[${lang}/${current}] aria-current on ${PAGES[i].id}`);
+      });
+    }
+  }
+  assert.throws(() => siteNav({ nav: {} }, 'en', 'home'), /Missing content key "nav\.home"/);
 });
 
 /** Copy the build script and sources to a temp folder so failure cases never touch the real project. */
@@ -240,7 +310,7 @@ test('U-26 [R-11] "npm run build:deploy" (build.mjs --deploy) fails without SITE
 
 test('U-27 [AC-14, FR-06, FR-09, R-02, R-09, R-12] content says only what is true: privacy, GitHub link, courses, Synyp.kz', async () => {
   const contents = await loadContents();
-  const template = await readFile(path.join(ROOT, 'src', 'template.html'), 'utf8');
+  const template = Object.values(await readTemplates()).join('\n');
   // R-02: the site itself sets no cookies / trackers; the free host may set a technical security cookie; the form
   // text is not stored by this site.
   const privacy = {
@@ -309,4 +379,110 @@ test('U-28 [NFR-05, X-01, R-13] no absolute local path or home folder in the rep
   assert.match(e2e, /import\('playwright'\)/, 'otherwise the installed "playwright" package is used');
   const gitignore = (await readFile(path.join(ROOT, '.gitignore'), 'utf8')).split(/\r?\n/);
   for (const entry of ['dist/', 'node_modules/', 'tests/output/']) assert.ok(gitignore.includes(entry), `.gitignore misses ${entry}`);
+});
+
+/** Parse a CSS unicode-range value into [from, to] pairs. */
+function parseRanges(value) {
+  return value.split(',').map((part) => {
+    const [a, b] = part.trim().replace(/^U\+/i, '').split('-');
+    return [parseInt(a, 16), parseInt(b ?? a, 16)];
+  });
+}
+const inRanges = (ranges, cp) => ranges.some(([a, b]) => cp >= a && cp <= b);
+
+// Subset ranges of the Fontsource / Google Fonts files used here (@fontsource/montserrat 5.0.19).
+const FONT_RANGES = {
+  latin: 'U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD',
+  cyrillic: 'U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116',
+  'cyrillic-ext': 'U+0460-052F, U+1C80-1C88, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F',
+};
+
+test('U-30 [NFR-09, NFR-05, NFR-06] Montserrat is self-hosted: 9 WOFF2 files + OFL licence, one @font-face per file with the right unicode-range and font-display: swap; Kazakh letters covered', async () => {
+  const dir = path.join(ROOT, 'src', 'assets', 'fonts');
+  const expected = [];
+  for (const subset of Object.keys(FONT_RANGES)) for (const weight of [400, 600, 700]) expected.push(`montserrat-${subset}-${weight}-normal.woff2`);
+  const files = (await readdir(dir)).filter((f) => f !== '.DS_Store').sort();
+  assert.deepEqual(files, [...expected, 'OFL-Montserrat.txt'].sort(), 'only latin, cyrillic, cyrillic-ext x 400/600/700 + licence');
+  let total = 0;
+  for (const file of expected) {
+    const bytes = await readFile(path.join(dir, file));
+    assert.equal(bytes.subarray(0, 4).toString('latin1'), 'wOF2', `${file} is a WOFF2 file`);
+    total += bytes.length;
+  }
+  assert.ok(total <= 110 * 1024, `fonts together ${total} bytes > 110 KB`);
+  const licence = await readFile(path.join(dir, 'OFL-Montserrat.txt'), 'utf8');
+  assert.match(licence, /The Montserrat Project Authors/);
+  assert.match(licence, /SIL Open Font License, Version 1\.1/);
+
+  const css = await readFile(path.join(ROOT, 'src', 'assets', 'css', 'main.css'), 'utf8');
+  const faces = [...css.matchAll(/@font-face\s*\{([^}]*)\}/g)].map((m) => m[1]);
+  assert.equal(faces.length, 9, 'one @font-face per file');
+  const seen = new Set();
+  for (const face of faces) {
+    const get = (prop) => (face.match(new RegExp(`${prop}:\\s*([^;]+);`)) || [])[1]?.trim();
+    const [, file, subset, weight] = get('src').match(/^url\("\.\.\/fonts\/(montserrat-([a-z-]+)-(\d00)-normal\.woff2)"\) format\("woff2"\)$/) || [];
+    assert.ok(file, `src must be a local WOFF2 file: ${get('src')}`);
+    seen.add(file);
+    assert.equal(get('font-family'), '"Montserrat"');
+    assert.equal(get('font-style'), 'normal');
+    assert.equal(get('font-weight'), weight, `${file}: weight`);
+    assert.equal(get('font-display'), 'swap', `${file}: font-display`);
+    assert.equal(get('unicode-range'), FONT_RANGES[subset], `${file}: unicode-range`);
+  }
+  assert.deepEqual([...seen].sort(), [...expected].sort());
+  // Only local font files are referenced: no other url(), no @import, no Google Fonts.
+  const urls = [...css.matchAll(/url\(([^)]*)\)/g)].map((m) => m[1]);
+  assert.ok(urls.every((u) => /^"\.\.\/fonts\/montserrat-[a-z-]+-\d00-normal\.woff2"$/.test(u)), urls.join(', '));
+  assert.doesNotMatch(css, /@import|fonts\.googleapis|fonts\.gstatic|https?:/i);
+  // The page font is Montserrat (first in the stack, used by body and form controls).
+  assert.match(css, /--font:\s*"Montserrat",/);
+  assert.match(css.match(/(^|\n)body\s*\{[^}]*\}/)[0], /font-family:\s*var\(--font\)/);
+
+  // Every Kazakh, Russian and English letter of the content is inside a declared subset.
+  const all = Object.values(FONT_RANGES).flatMap(parseRanges);
+  const contents = await loadContents();
+  const missing = new Set();
+  for (const lang of LANGS) for (const ch of JSON.stringify(contents[lang])) if (!inRanges(all, ch.codePointAt(0))) missing.add(ch);
+  assert.deepEqual([...missing], [], 'characters outside every Montserrat subset');
+  const cyr = parseRanges(FONT_RANGES.cyrillic);
+  const ext = parseRanges(FONT_RANGES['cyrillic-ext']);
+  for (const ch of 'әғқңөүһӘҒҚҢӨҮҺ') assert.ok(inRanges(ext, ch.codePointAt(0)), `${ch} in cyrillic-ext`);
+  for (const ch of 'іұІҰ') assert.ok(inRanges(cyr, ch.codePointAt(0)), `${ch} in cyrillic`);
+});
+
+test('U-31 [NFR-10] owner feedback: no terminal / coding look left in templates, content, CSS or scripts; light colour scheme', async () => {
+  const templates = await readTemplates();
+  const css = await readFile(path.join(ROOT, 'src', 'assets', 'css', 'main.css'), 'utf8');
+  const js = await readFile(path.join(ROOT, 'src', 'assets', 'js', 'site.js'), 'utf8');
+  const contents = await loadContents();
+  const sources = { ...templates, 'main.css': css, 'site.js': js, ...Object.fromEntries(LANGS.map((l) => [`${l}.json`, JSON.stringify(contents[l])])) };
+  const forbidden = [
+    ['command line class', /class="[^"]*\b(cmd|cursor|prompt)\b/],
+    ['terminal CSS', /\.(cmd|cursor|prompt)\b|@keyframes\s+blink/],
+    ['monospace font', /monospace|ui-monospace|SFMono|Menlo|Consolas/i],
+    ['shell commands', /whoami|git log|cat [a-z]+\.txt|ls [a-z]+\/|\.\/request\.sh/],
+    ['home-folder logo', /~\/yernur/],
+    ['"./" decoration', /content:\s*"\.\/"/],
+    ['"error:" / "ok:" decoration', /content:\s*"(error|ok): "/],
+    ['"$ " or "> " decoration', /content:\s*"(\$|>) "/],
+    ['"&gt; " prompt', /&gt; /],
+  ];
+  const found = [];
+  for (const [file, text] of Object.entries(sources)) {
+    for (const [label, re] of forbidden) if (re.test(text)) found.push(`${file}: ${label} (${text.match(re)[0]})`);
+  }
+  assert.deepEqual(found, [], 'terminal elements left');
+  for (const lang of LANGS) assert.equal(contents[lang].cmd, undefined, `[${lang}] cmd.* keys removed`);
+  // Light colours: the page background is near white, the text is dark grey, the scheme is light.
+  const hex = (name) => css.match(new RegExp(`--${name}:\\s*(#[0-9a-f]{6})`, 'i'))[1];
+  const lum = (h) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  assert.ok(lum(hex('bg')) > 0.85, `--bg ${hex('bg')} is not light`);
+  assert.ok(lum(hex('surface')) > 0.95, `--surface ${hex('surface')} is not white`);
+  assert.ok(lum(hex('text')) < 0.05, `--text ${hex('text')} is not dark`);
+  assert.match(css, /color-scheme:\s*light/);
+  assert.doesNotMatch(css, /color-scheme:\s*dark/);
+  assert.match(templates['template.html'], /<meta name="color-scheme" content="light">/);
 });

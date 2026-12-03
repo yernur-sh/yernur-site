@@ -1,6 +1,7 @@
-// Small enhancements; the page works fully without this file.
-// 1. Mobile menu toggle (the nav stays visible when JS is off).
-// 2. Language switch keeps the current section: /en/#projects -> /ru/#projects.
+// Small enhancements; every page works fully without this file.
+// 1. Mobile menu toggle for the header page links (the links stay visible when JS is off).
+// 2. The language switch already opens the same page in the other language; this keeps a #fragment as well,
+//    e.g. /en/contact/#request -> /ru/contact/#request.
 (function () {
   'use strict';
   var root = document.documentElement;
@@ -34,7 +35,7 @@
     var bases = links.map(function (link) { return link.getAttribute('href'); });
     var updateAll = function () {
       var hash = window.location.hash;
-      var keep = /^#[A-Za-z][\w-]*$/.test(hash) ? hash : '';
+      var keep = /^#[A-Za-z][\w-]*$/.test(hash) && hash !== '#content' && hash !== '#top' ? hash : '';
       links.forEach(function (link, i) { link.setAttribute('href', bases[i] + keep); });
     };
     links.forEach(function (link) { link.addEventListener('click', updateAll); });

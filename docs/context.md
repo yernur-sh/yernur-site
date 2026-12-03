@@ -32,10 +32,14 @@ Phone, address, e-mail, grades, documents, IDs, photos (none supplied), prize am
 except the twin brother, any client names other than Synyp.kz, user data from Synyp.kz.
 
 ## Twin rule
-The twin brother's site is a light, multi-page "sketchbook" site with runtime JSON translations.
-This site must look and work differently: dark "terminal / build log" theme, ONE long page per language with a
-chronological timeline, languages pre-rendered by a small Node build script into /kk/, /ru/, /en/ folders
-(no JavaScript needed to read content), and a project-request form.
+The twin brother's site is a light, multi-page "sketchbook" site (warm paper and ink, blue ink, hand-drawn SVG
+decorations, notebook grid) with runtime JSON translations. Owner decision after the review of the deployed site
+(run 6): this site is also light and multi-page, but it must not use any of the twin's ideas. It differs in:
+clean minimalist look (white / very light grey, dark grey text, one teal accent, simple cards with thin borders,
+soft shadows and rounded corners, Montserrat), no paper texture, ink colours, grid or hand-drawn decorations;
+languages pre-rendered by a small Node build script into /kk/, /ru/, /en/ folders (no JavaScript needed to read
+content, no runtime JSON), English as the default language at "/", a chronological journey page and a
+project-request form. The earlier dark "terminal / build log" one-page design was removed at the owner's request.
 
 ## Technical constraints
 - Output is static HTML in dist/ (InfinityFree free plan; no PHP, no database, no e-mail sending).

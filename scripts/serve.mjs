@@ -1,9 +1,13 @@
 // Tiny static server for dist/ (local preview only). node:http and friends only.
 // Run: npm run serve   (PORT=8080 by default)
+// Like the .htaccess on the host, "/" redirects to the default language /en/ (dist/index.html itself stays
+// reachable as /index.html and refreshes to en/ when a host ignores the redirect).
 import http from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { DEFAULT_LANG } from './lib/render.mjs';
 
 const DIST = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const PORT = Number(process.env.PORT) || 8080;
@@ -19,6 +23,7 @@ const TYPES = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
 };
 
 async function sendFile(res, file, status = 200) {
@@ -47,6 +52,10 @@ const server = http.createServer(async (req, res) => {
       return res.end();
     }
     const { pathname } = new URL(req.url, 'http://localhost');
+    if (pathname === '/') {
+      res.writeHead(302, { Location: `/${DEFAULT_LANG}/` });
+      return res.end();
+    }
     let decoded;
     try {
       decoded = decodeURIComponent(pathname);

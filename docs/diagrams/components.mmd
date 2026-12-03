@@ -3,56 +3,55 @@ flowchart LR
         KK["src/content/kk.json"]
         RU["src/content/ru.json"]
         EN["src/content/en.json"]
-        TPL["src/template.html"]
-        CSS["src/assets/css/main.css"]
+        TPL["src/template.html<br/>layout: head, header, main, footer"]
+        PG["src/pages/*.html<br/>home, education, journey,<br/>projects, life, contact"]
+        CSS["src/assets/css/main.css<br/>light theme + @font-face"]
+        FNT["src/assets/fonts/<br/>Montserrat WOFF2 (latin, cyrillic,<br/>cyrillic-ext x 400/600/700) + OFL"]
         SJS["src/assets/js/site.js"]
         FJS["src/assets/js/request-form.js"]
     end
 
     subgraph Build["Build (Node.js, built-in modules)"]
         BS["scripts/build.mjs<br/>read sources, write dist/, copy assets"]
-        LIB["scripts/lib/render.mjs<br/>pure: key check, HTML escape, render,<br/>language switch, chooser, 404, .htaccess"]
+        LIB["scripts/lib/render.mjs<br/>pure: PAGES, key check, HTML escape, render,<br/>header nav, language switch, hreflang,<br/>root page, 404, .htaccess"]
     end
 
     subgraph Dist["dist/ (static output)"]
-        ROOT["index.html<br/>language chooser (kk/ru/en, no redirect)"]
-        PKK["kk/index.html"]
-        PRU["ru/index.html"]
-        PEN["en/index.html"]
-        NF["404.html"]
-        HT[".htaccess"]
-        ASSETS["assets/css/main.css<br/>assets/js/site.js, request-form.js"]
+        ROOT["index.html<br/>English fallback: link + meta refresh to en/"]
+        PAGES["kk|ru|en/index.html + kk|ru|en/&lt;page&gt;/index.html<br/>18 pages"]
+        NF["404.html (English first)"]
+        HT[".htaccess<br/>HTTPS, / -> /en/, CSP (font-src 'self'), headers"]
+        ASSETS["assets/css, assets/fonts, assets/js"]
     end
 
     subgraph Tests["Tests"]
-        UT["node --test (tests/*.test.mjs)<br/>render functions, build CLI, dist/ output"]
-        PW["Playwright + Chrome / Chromium (tests/e2e)<br/>chooser, switching, mobile, form, a11y"]
+        UT["node --test (tests/*.test.mjs)<br/>render functions, build CLI, dist/ output,<br/>font set-up, no terminal look"]
+        PW["Playwright + Chrome / Chromium (tests/e2e)<br/>default English, pages, header nav, switch,<br/>mobile, form, a11y, Montserrat, light design"]
     end
 
-    subgraph Page["Language page components"]
+    subgraph Page["Page components (every page)"]
         SKIP["SkipLink"]
-        HDR["Header + LanguageSwitch + MenuButton"]
-        NAV["SideNav / MobileMenu"]
-        SEC["Sections: about, education, timeline,<br/>courses, projects, life, contact"]
-        FORM["RequestForm (#request in contact)<br/>+ localized validation"]
+        HDR["Header: Logo + LanguageSwitch (same page)<br/>+ MenuButton + PageNav (aria-current)"]
+        MAIN["Main: page body<br/>(hero + cards / intro + cards / timeline / form)"]
+        FORM["RequestForm (#request, contact page)<br/>+ localized validation"]
         FTR["Footer: PrivacyStatement + GitHub + back to top"]
     end
 
-    SERVE["scripts/serve.mjs<br/>local preview"]
+    SERVE["scripts/serve.mjs<br/>local preview, / -> /en/"]
     HOST["InfinityFree subdomain (HTTPS)"]
 
     KK --> BS
     RU --> BS
     EN --> BS
     TPL --> BS
+    PG --> BS
     BS -- "calls" --> LIB
     CSS -- "copied" --> BS
+    FNT -- "copied" --> BS
     SJS -- "copied" --> BS
     FJS -- "copied" --> BS
     BS --> ROOT
-    BS --> PKK
-    BS --> PRU
-    BS --> PEN
+    BS --> PAGES
     BS --> NF
     BS --> HT
     BS --> ASSETS
@@ -61,4 +60,5 @@ flowchart LR
     PW -. checks .-> SERVE
     SERVE -. serves .-> Dist
     Dist -- "FTP / File Manager" --> HOST
-    PEN --> Page
+    PAGES --> Page
+    MAIN --> FORM

@@ -1,31 +1,41 @@
 {
-  "meta": {
-    "title": "Shakhar Yernur — Information Systems student at KBTU",
-    "description": "Personal website of Shakhar Yernur, an Information Systems student at KBTU who builds websites and mobile apps on order: education, timeline, courses, projects and a project-request form."
+  "pages": {
+    "home": {
+      "title": "Shakhar Yernur — Information Systems student at KBTU",
+      "description": "Personal website of Shakhar Yernur, an Information Systems student at KBTU who builds websites and mobile apps on order."
+    },
+    "education": {
+      "title": "Education — Shakhar Yernur",
+      "description": "KBTU (Information Systems), School No. 264 in Kyzylorda and the courses Shakhar Yernur has completed."
+    },
+    "journey": {
+      "title": "My path — Shakhar Yernur",
+      "description": "Shakhar Yernur's path in order: school, 2nd place at Inofest, KBTU, freelance work, Synyp.kz and plans for a master's degree abroad."
+    },
+    "projects": {
+      "title": "Projects — Shakhar Yernur",
+      "description": "Synyp.kz, a school platform for parents and the teacher, and websites and mobile apps built on order."
+    },
+    "life": {
+      "title": "Hobbies and life — Shakhar Yernur",
+      "description": "Running, video games, coding, hiking in the mountains and time in nature with family."
+    },
+    "contact": {
+      "title": "Contact — Shakhar Yernur",
+      "description": "GitHub profile of Shakhar Yernur and a form to request a website or a mobile app."
+    }
   },
   "skip": "Skip to content",
   "header": {
-    "logo": "~/yernur",
-    "homeLabel": "Shakhar Yernur, top of the page",
+    "homeLabel": "home page",
     "langLabel": "Language",
-    "navLabel": "Page sections",
+    "navLabel": "Site pages",
     "menu": "Menu"
   },
-  "cmd": {
-    "about": "whoami",
-    "education": "cat education.txt",
-    "timeline": "git log --reverse",
-    "courses": "ls courses/",
-    "projects": "ls projects/",
-    "life": "cat hobbies.txt",
-    "contact": "cat contact.txt",
-    "request": "./request.sh"
-  },
   "nav": {
-    "about": "About",
+    "home": "Home",
     "education": "Education",
-    "timeline": "Timeline",
-    "courses": "Courses",
+    "journey": "Journey",
     "projects": "Projects",
     "life": "Life",
     "contact": "Contact"
@@ -37,8 +47,17 @@
     "ctaRequest": "Request a project",
     "ctaGithub": "GitHub"
   },
+  "home": {
+    "heading": "Explore the site",
+    "education": "KBTU, School No. 264 in Kyzylorda and the courses I have completed.",
+    "journey": "My path in order: from school to a master's degree abroad.",
+    "projects": "Synyp.kz and websites and mobile apps on order.",
+    "life": "Running, video games, coding, the mountains and nature.",
+    "contact": "My GitHub profile and a form to request a project."
+  },
   "education": {
     "heading": "Education",
+    "intro": "Where I study and the courses I have completed.",
     "kbtu": {
       "title": "KBTU — Kazakh-British Technical University",
       "text": "Major: Information Systems."
@@ -46,6 +65,19 @@
     "school": {
       "title": "School No. 264, Kyzylorda",
       "text": "My previous school, in Kyzylorda."
+    }
+  },
+  "courses": {
+    "heading": "Completed courses",
+    "intro": "Courses that taught me networking and code structure.",
+    "oop": {
+      "title": "Object-Oriented Programming"
+    },
+    "networks": {
+      "title": "Computer Networks"
+    },
+    "principles": {
+      "title": "Principles of Programming"
     }
   },
   "timeline": {
@@ -79,21 +111,9 @@
       "text": "I plan to do a master's degree abroad and keep growing in my career."
     }
   },
-  "courses": {
-    "heading": "Completed courses",
-    "intro": "Courses that taught me networking and code structure.",
-    "oop": {
-      "title": "Object-Oriented Programming"
-    },
-    "networks": {
-      "title": "Computer Networks"
-    },
-    "principles": {
-      "title": "Principles of Programming"
-    }
-  },
   "projects": {
     "heading": "Projects",
+    "intro": "What I am building now and what I can build for you.",
     "synyp": {
       "title": "Synyp.kz",
       "lead": "My main project: a school platform for parents and the teacher.",
@@ -105,7 +125,7 @@
     },
     "freelance": {
       "title": "Work on order",
-      "text": "I build websites and mobile apps on order. Have an idea? Send a request with the form below."
+      "text": "I build websites and mobile apps on order. Have an idea? Send a request with the form on the Contact page."
     }
   },
   "life": {
@@ -164,12 +184,12 @@
   "footer": {
     "privacyLabel": "Privacy",
     "privacy": "This site itself sets no cookies and uses no trackers or analytics. The free hosting provider may set a technical security cookie. Nothing you type into the form is stored by this site.",
-    "built": "Built by a small Node.js script. No frameworks, no external fonts.",
+    "built": "Built by a small Node.js script, without frameworks. The Montserrat font is served from this site itself.",
     "toTop": "Back to top"
   },
   "root": {
-    "choose": "Choose a language",
-    "lead": "The site in English"
+    "redirect": "Opening the English version of the site…",
+    "continue": "Go to the English site"
   },
   "notFound": {
     "title": "404 — page not found",

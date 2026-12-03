@@ -1,0 +1,43 @@
+flowchart TB
+    R["/ (root)"] -- "302 redirect<br/>(.htaccess / serve.mjs)" --> EN
+    IDX["/index.html<br/>English fallback page"] -- "meta refresh 0 s<br/>+ link" --> EN
+    IDX -. "links" .-> KKH
+    IDX -. "links" .-> RUH
+
+    subgraph ENG["English (default)"]
+        EN["/en/ Home"]
+        ENE["/en/education/"]
+        ENJ["/en/journey/"]
+        ENP["/en/projects/"]
+        ENL["/en/life/"]
+        ENC["/en/contact/ (#request)"]
+    end
+    subgraph KAZ["Kazakh"]
+        KKH["/kk/ Home"]
+        KKE["/kk/education/"]
+        KKJ["/kk/journey/"]
+        KKP["/kk/projects/"]
+        KKL["/kk/life/"]
+        KKC["/kk/contact/"]
+    end
+    subgraph RUS["Russian"]
+        RUH["/ru/ Home"]
+        RUE["/ru/education/"]
+        RUJ["/ru/journey/"]
+        RUP["/ru/projects/"]
+        RUL["/ru/life/"]
+        RUC["/ru/contact/"]
+    end
+
+    EN --- ENE --- ENJ --- ENP --- ENL --- ENC
+    KKH --- KKE --- KKJ --- KKP --- KKL --- KKC
+    RUH --- RUE --- RUJ --- RUP --- RUL --- RUC
+    ENJ <-. "language switch:<br/>same page" .-> KKJ
+    ENJ <-. "language switch:<br/>same page" .-> RUJ
+    EN -- "cards / Request a project" --> ENC
+    NF["/404.html<br/>English first, then kk, ru"] --> EN
+    NF --> KKH
+    NF --> RUH
+
+    classDef note fill:#e7f4f2,stroke:#0f766e,color:#115e59
+    class R,IDX,NF note

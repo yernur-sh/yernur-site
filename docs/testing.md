@@ -83,6 +83,16 @@ Run 4 notes:
   E-16 runs against the local server. To check after deployment: `BASE_URL=https://<subdomain> npm run test:e2e`
   and the response headers of the deployed site.
 
+Run 6 (owner feedback redesign): 2026-12-03, same machine, Node v25.1.0, Google Chrome 158 + bundled Chromium 159,
+Playwright 1.62.1 (`PLAYWRIGHT_MODULE`). Light minimalist multi-page site with Montserrat and English default; see
+section 7 for every replaced, changed and new test.
+
+| Suite | Command | Tests | Pass | Fail | Log |
+|---|---|---|---|---|---|
+| Unit (Node built-in runner) | `npm test` | 32 | 32 | 0 | `../evidence/test_unit_run6.log` |
+| Browser (Playwright, Google Chrome 158 + bundled Chromium 159) | `PLAYWRIGHT_MODULE=<local playwright/index.mjs> SHOT_DIR=../evidence/screenshots_run6 npm run test:e2e` | 46 (23 × 2 browsers) | 46 | 0 | `../evidence/test_e2e_run6.log` |
+| **Total** | | **78** | **78** | **0** | |
+
 ## 1. Strategy
 
 | Level | What | Where | Tools |
@@ -315,3 +325,97 @@ Hosting limitations observed:
   sets no cookie; the privacy text in kk/ru/en already says that the free host may set a technical security cookie.
 - **H-03** The host is sometimes slow (one 30 s page timeout) and adds `Cache-Control: max-age=2592000` to HTML,
   so after a new upload visitors may see the old pages for a while. Next improvement: own cache headers in `.htaccess`.
+
+## 7. Run 6 (owner feedback redesign)
+
+Owner review of https://yernur-sh.infinityfreeapp.com/ (2026-12-03): no dark background and no terminal look; light
+minimalist design with one teal accent; self-hosted Montserrat; English as the default at `/`; separate pages
+(Home, Education, Journey, Projects, Life, Contact) in kk/ru/en; header links to every page with
+`aria-current="page"` and a language switch to the same page.
+
+Results (official runs, first attempt, no earlier attempt logs):
+- `npm test`: 32 tests, 32 pass, 0 fail (`../evidence/test_unit_run6.log`).
+- `npm run test:e2e` (Chrome 158 + Chromium 159): 46 tests, 46 pass, 0 fail, 168 s (`../evidence/test_e2e_run6.log`).
+  The O-06 diagnostic line (`# [serve] local server stopped unexpectedly`) does not appear.
+- Screenshots: `../evidence/screenshots_run6/` (90 files: per browser every page of kk/ru/en at 1280 and 375 px,
+  kk/ru/en menu open at 320 px, `/` after the redirect and the `/index.html` fallback at 1280 and 320 px, 404).
+
+Development runs before the official run (single browser, output in a temporary folder, not kept as evidence):
+1. Chrome only, 19/23. Two real defects, fixed in the code: **E-15** `menu button hidden without JS` — the new
+   `.menu-toggle { display: inline-flex }` overrode the `hidden` attribute; fix `.menu-toggle[hidden] { display: none; }`.
+   **E-13** fallback-notice contrast — the disabled submit button used `opacity: 0.6` (white on teal 3.01:1); fix: a
+   grey disabled style without opacity (`--muted` on `#e9edf1`). Two errors in newly written checks, corrected in the
+   test: E-04 read the logo with `innerText`, which includes the visually hidden " — home page" (now reads the visible
+   text node); E-06 required `>= 25` checked URLs, but the site has exactly 23 (18 pages + `/index.html` + `/404.html`
+   + CSS + 2 JS; the 9 fonts are checked separately).
+2. Chromium only, 23/23.
+
+### 7.1 Code changes covered
+`scripts/lib/render.mjs` (`DEFAULT_LANG`, `PAGES`, `siteNav`, `pageLinks`, `rootPrefix`, per-page `alternateLinks` /
+`languageSwitch`, new `rootPage`, English-first `notFoundPage`, `font-src 'self'`, `/` -> `/en/` and `font/woff2` in
+`.htaccess`), `scripts/build.mjs` (18 pages), `scripts/serve.mjs` (`/` -> `/en/`, woff2 type), `src/template.html`
+(layout), `src/pages/*.html` (new), `src/content/*.json` (`pages.*`, `nav.*`, `home.*`, `root.*` new; `meta.*`,
+`cmd.*`, `header.logo`, `root.choose`, `root.lead`, old nav keys removed), `src/assets/css/main.css` (new light theme,
+`@font-face`), `src/assets/fonts/` (new), `src/assets/js/site.js` (comments, `#content`/`#top` not kept on switch).
+
+### 7.2 Tests replaced (checks of removed features -> equivalent checks of the new behaviour)
+| ID | Before | Now | Why |
+|---|---|---|---|
+| U-15 | root `dist/index.html` is a kk/ru/en language chooser with no redirect | `.htaccess` redirects `/` to `/en/` after the HTTPS rule; `dist/index.html` is English, has a meta refresh to `en/` (no script, after the CSP), a link to `en/`, links to `kk/`/`ru/` with own `lang`; 404 is `lang="en"` with blocks en, kk, ru | root chooser removed (owner: English default) |
+| U-23 | cursor blinks at most 5 s; `./`, `error: `, `ok: ` have empty alt text | no `@keyframes`/animation at all, no `.cursor`; `scroll-padding-top` kept; every non-empty CSS `content` has empty alt text; old prefixes gone | terminal decorations removed |
+| U-24 (part) | logo `~/yernur`; root h1 parts with own `lang` | logo visible text = name, then hidden " — home page", links to home; root page kk/ru link names carry own `lang` | logo and root page changed |
+| E-01 | `/` is a language chooser, visitor stays on `/` | `/` answers a redirect to `/en/` and shows the English home; `/index.html` reaches `/en/` by meta refresh, also with JS off; fallback page content, kk/ru links work, no horizontal scroll at 1280/320 | same |
+| E-02 | every section reachable from the side nav (anchors) | every page reachable from the header (desktop 1 click, mobile 2 taps), exactly the current page `aria-current="page"`, logo, home cards and "Request a project" buttons lead to the pages | one-page anchors removed |
+| E-03 | switch keeps `#section` in the other language | on all 18 pages the switch opens the same page in both other languages (title, h1, current nav item); `#request` kept on the contact page, also after `hashchange` | same |
+| E-21 (part) | cursor animation ends within 5 s; `./` not announced; `error:` drawn but not announced | CSP active without violations on `/index.html`, `/404.html` and all 18 pages; current nav link announced exactly as written; no `error:` in the description and no `::before` drawn; logo name | cursor and prefixes removed (no-cursor check moved to U-23/E-23) |
+
+### 7.3 Tests changed (same checks, extended to the new structure; nothing removed or weakened)
+- U-02: switch order kk/ru/en kept; the "kk is default" assertion became `DEFAULT_LANG === 'en'`.
+- U-05: template keys of the layout and all page bodies; `{{page.*}}` checked for every page; new: no unused content
+  key; nav/pages have one entry per page in page order; translated-text rule extended to `pages`, `home`, `header`, `root`.
+- U-06: switch to the same page on every page; x-default is the English page; per-page alternates.
+- U-11: data-* messages read from `src/pages/contact.html` (the form moved there).
+- U-14: all 18 files (was 3): lang, charset first, own title/description, absolute per-page hreflang, one h1, all titles distinct.
+- U-16, U-18, U-21, U-22: run over all 18 pages + root + 404; U-21 requires `font-src 'self'`.
+- U-17: every page < 100 KB HTML+CSS+JS; fonts <= 110 KB, licence shipped, `font/woff2` type.
+- U-19: new-tab hint checked over all pages of a language (still >= 3 links per language).
+- U-27: course-text rule checked in all templates.
+- E-04: every page in every language (title, description, h1, header texts; form texts on contact).
+- E-05, E-19: every page (was 3); the O-05 menu geometry is measured against the header bar (the page links are now
+  inside the sticky header) and the open menu must be on screen; desktop shows all six links; screenshots per page.
+- E-06: crawls `/index.html`, 18 pages, `/404.html`, also cross-page anchors (`contact/#request`); fonts served as
+  `font/woff2`; licence published.
+- E-07: every page (GitHub link on each); popup test on the contact page.
+- E-08, E-09, E-10, E-18, E-20: run on `/<lang>/contact/`; E-08/E-10 compare the whole status text (no prefix to strip).
+- E-11: all pages; "at least 7 labelled sections" (one-page) replaced by "every section in main is labelled by its own
+  heading" + both navigations in the header; 404 is `lang="en"`.
+- E-12: skip link and full Tab walk on home and contact; focus-not-obscured on all six pages at 1280 and 375 px; the old
+  "checked >= count" became "every focusable element outside the header is reached in each direction" (stricter; the
+  header now holds the 6 page links).
+- E-13: all pages, the `/index.html` fallback and the form fallback notice.
+- E-14: 404 English first (`lang="en"`, order en/kk/ru), light background instead of the dark one.
+- E-15: every page without JS (header links visible, menu button hidden, switch to the same page); script failure on home and contact.
+- E-16: starts at `/` (redirect), visits all pages, submits the form in each language.
+- E-17: each fact checked on its own page; Synyp.kz not a link on any page; privacy note in every footer.
+
+### 7.4 New tests
+| ID | Covers | What it checks |
+|---|---|---|
+| U-29 | FR-02, FR-13, FR-14 | `PAGES` (6 slugs), `rootPrefix`, `pageLinks`; `siteNav` for 3 languages × 6 pages: hrefs, texts, exactly one `aria-current="page"` |
+| U-30 | NFR-09, NFR-05, NFR-06 | exactly 9 WOFF2 files (latin/cyrillic/cyrillic-ext × 400/600/700, magic `wOF2`) + `OFL-Montserrat.txt`; 9 `@font-face` with right weight, `font-display: swap`, exact subset `unicode-range`; only local font URLs; body uses Montserrat; every character of kk/ru/en content inside a subset (ә ғ қ ң ө ү һ in cyrillic-ext, і ұ in cyrillic) |
+| U-31 | NFR-10 | no `.cmd/.cursor/.prompt`, monospace, shell commands, `~/yernur`, `./`, `error:`, `ok:`, `$ `/`> ` in templates, content, CSS, site.js; no `cmd` keys; `--bg`/`--surface` light, `--text` dark, `color-scheme: light` (checked: the old files match these patterns) |
+| U-32 | FR-02, FR-14, NFR-02 | in all 18 built pages the header has the six page links (current one `aria-current="page"`), the switch to the same page in kk/ru/en and the menu button |
+| E-22 | NFR-09, NFR-08, NFR-05 | on all 18 pages: computed font-family of body, h1, nav, buttons, inputs starts with Montserrat; `document.fonts` has the 9 Montserrat faces, 400 and 700 loaded; Chrome `CSS.getPlatformFontsForNode` says h1 is drawn with Montserrat; on `/kk/` all Kazakh letters (upper/lower case) in weights 400/600/700 pass `document.fonts.check` and are drawn only with Montserrat (glyph count = every letter); cyrillic and cyrillic-ext loaded; every font request goes to `/assets/fonts/` of the site, none to another host, none failed |
+| E-23 | NFR-10, NFR-03 | on all 18 pages + 404: body background `rgb(246, 247, 249)`, dark text, white header, `color-scheme` light, no terminal elements, no monospace element, no terminal decoration in any `::before/::after`, no terminal text, no running CSS animation, primary button teal `rgb(15, 118, 110)`, current page link `rgb(17, 94, 89)` |
+
+### 7.5 Traceability of changed / new requirements (run 6, all Pass)
+| Requirement | Tests |
+|---|---|
+| FR-02 / AC-03 (switch to the same page) | U-06, U-32, E-03, E-15 |
+| FR-03 / AC-04 (English default at `/`, 404 English first) | U-02, U-15, E-01, E-14 |
+| FR-04..FR-12 (content on its page) | E-04, E-17, U-27 |
+| FR-13, FR-14, NFR-02 (pages, header links, `aria-current`) | U-14, U-29, U-32, E-02, E-11 |
+| NFR-01 / AC-05 (every page 320-1920 px) | E-05, E-19 |
+| NFR-05, NFR-06 (CSP `font-src 'self'`, font budget) | U-17, U-21, E-06, E-21 |
+| NFR-09 (Montserrat, Kazakh letters, no other host) | U-30, E-22, E-06, E-16 |
+| NFR-10 (light design, no terminal elements) | U-31, U-23, E-23 |

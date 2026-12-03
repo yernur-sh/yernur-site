@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { build } from '../scripts/build.mjs';
-import { CSP, CSP_HEADER, HTACCESS } from '../scripts/lib/render.mjs';
+import { CSP, CSP_HEADER, HTACCESS, PAGES } from '../scripts/lib/render.mjs';
 import { ROOT, LANGS, loadContents } from './helpers.mjs';
 
 const SITE_URL = 'https://example.test';
@@ -16,8 +16,11 @@ let DIST; // deploy-style build with SITE_URL
 let LOCAL; // local build without SITE_URL
 let realDistBefore;
 let contents;
-const pages = {};
+const pages = {}; // 'kk' (home), 'kk/journey', ..., 'root', '404'
 const localPages = {};
+const PAGE_KEYS = LANGS.flatMap((lang) => PAGES.map(({ slug }) => (slug ? `${lang}/${slug.replace(/\/$/, '')}` : lang)));
+const pageFile = (key) => path.join(...key.split('/'), 'index.html');
+const pageId = (key) => (key.includes('/') ? key.split('/')[1] : 'home');
 const fingerprint = (file) => stat(file).then((s) => `${s.mtimeMs} ${s.size}`, () => 'missing');
 
 before(async () => {
@@ -27,10 +30,10 @@ before(async () => {
   await build({ siteUrl: SITE_URL, outDir: DIST });
   await build({ siteUrl: '', outDir: LOCAL });
   contents = await loadContents();
-  for (const lang of LANGS) pages[lang] = await readFile(path.join(DIST, lang, 'index.html'), 'utf8');
+  for (const key of PAGE_KEYS) pages[key] = await readFile(path.join(DIST, pageFile(key)), 'utf8');
   pages.root = await readFile(path.join(DIST, 'index.html'), 'utf8');
   pages['404'] = await readFile(path.join(DIST, '404.html'), 'utf8');
-  for (const lang of LANGS) localPages[lang] = await readFile(path.join(LOCAL, lang, 'index.html'), 'utf8');
+  for (const key of PAGE_KEYS) localPages[key] = await readFile(path.join(LOCAL, pageFile(key)), 'utf8');
   localPages.root = await readFile(path.join(LOCAL, 'index.html'), 'utf8');
 });
 
@@ -41,41 +44,84 @@ after(async () => {
 
 const decode = (s) => s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
 
-test('U-14 [AC-01, FR-01, NFR-08] each dist/xx/index.html has lang, UTF-8 charset, localized title/description and hreflang', () => {
-  for (const lang of LANGS) {
-    const html = pages[lang];
-    assert.match(html, new RegExp(`^<!doctype html>\\s*<html lang="${lang}">`, 'i'));
+test('U-14 [AC-01, FR-01, FR-14, NFR-08] every page in every language (6 x 3 files) has lang, UTF-8 charset, its own localized title/description and per-page hreflang', () => {
+  assert.equal(PAGE_KEYS.length, 18, 'six pages in each of the three languages');
+  for (const key of PAGE_KEYS) {
+    const [lang] = key.split('/');
+    const id = pageId(key);
+    const { slug } = PAGES.find((p) => p.id === id);
+    const html = pages[key];
+    assert.match(html, new RegExp(`^<!doctype html>\\s*<html lang="${lang}">`, 'i'), key);
     const head = html.slice(0, html.indexOf('</head>'));
-    assert.match(head, /^[\s\S]*?<head>\s*<meta charset="utf-8">/, 'charset is the first element in <head>');
-    assert.equal(decode(head.match(/<title>([^<]*)<\/title>/)[1]), contents[lang].meta.title);
-    assert.equal(decode(head.match(/<meta name="description" content="([^"]*)">/)[1]), contents[lang].meta.description);
+    assert.match(head, /^[\s\S]*?<head>\s*<meta charset="utf-8">/, `${key}: charset is the first element in <head>`);
+    assert.equal(decode(head.match(/<title>([^<]*)<\/title>/)[1]), contents[lang].pages[id].title, `${key} title`);
+    assert.equal(decode(head.match(/<meta name="description" content="([^"]*)">/)[1]), contents[lang].pages[id].description, `${key} description`);
     for (const alt of ['kk', 'ru', 'en', 'x-default']) {
-      assert.match(head, new RegExp(`<link rel="alternate" hreflang="${alt}" href="[^"]+">`), `[${lang}] hreflang ${alt}`);
+      assert.match(head, new RegExp(`<link rel="alternate" hreflang="${alt}" href="[^"]+">`), `[${key}] hreflang ${alt}`);
       // R-11: with SITE_URL the alternates are absolute (search engines ignore relative hreflang URLs).
-      const href = alt === 'x-default' ? `${SITE_URL}/` : `${SITE_URL}/${alt}/`;
-      assert.ok(head.includes(`<link rel="alternate" hreflang="${alt}" href="${href}">`), `[${lang}] absolute hreflang ${alt}`);
+      // Run 6: per page; x-default is the English version of the same page.
+      const href = `${SITE_URL}/${alt === 'x-default' ? 'en' : alt}/${slug}`;
+      assert.ok(head.includes(`<link rel="alternate" hreflang="${alt}" href="${href}">`), `[${key}] absolute hreflang ${alt}`);
     }
-    assert.ok(!/\{\{|\}\}/.test(html), 'no unreplaced placeholders');
-    assert.equal((html.match(/<h1[\s>]/g) || []).length, 1, 'exactly one h1');
+    assert.ok(!/\{\{|\}\}/.test(html), `${key}: no unreplaced placeholders`);
+    assert.equal((html.match(/<h1[\s>]/g) || []).length, 1, `${key}: exactly one h1`);
+    assert.match(html, new RegExp(`<body id="top" data-page="${id}">`), `${key}: page id`);
   }
-  const titles = LANGS.map((l) => pages[l].match(/<title>([^<]*)/)[1]);
-  assert.equal(new Set(titles).size, 3, 'titles differ per language');
+  for (const { id } of PAGES) {
+    const titles = LANGS.map((l) => pages[id === 'home' ? l : `${l}/${id}`].match(/<title>([^<]*)/)[1]);
+    assert.equal(new Set(titles).size, 3, `${id}: titles differ per language`);
+  }
+  const allTitles = PAGE_KEYS.map((k) => pages[k].match(/<title>([^<]*)/)[1]);
+  assert.equal(new Set(allTitles).size, allTitles.length, 'every page has its own title');
 });
 
-test('U-15 [FR-03, AC-04, O-01] root dist/index.html is a language chooser in kk/ru/en with three labelled links and no redirect', () => {
-  const html = pages.root;
-  assert.match(html, /<meta charset="utf-8">/);
-  assert.doesNotMatch(html, /http-equiv="refresh"/i, 'no automatic redirect (O-01)');
-  assert.doesNotMatch(html, /<script\b/i, 'no script redirect either');
-  for (const [code, name] of [['kk', 'Қазақша'], ['ru', 'Русский'], ['en', 'English']]) {
-    assert.match(html, new RegExp(`<a class="button" href="${code}/" hreflang="${code}" lang="${code}">${name}</a>`));
-    // Every visible text exists in all three languages, each marked with its own lang.
-    assert.ok(html.includes(`<span lang="${code}">${contents[code].root.choose}</span>`), `[${code}] "choose a language"`);
-    assert.ok(html.includes(`<span lang="${code}">${contents[code].root.lead}</span>`), `[${code}] link description`);
-    assert.ok(html.includes(contents[code].about.name), `[${code}] name in the heading`);
+test('U-32 [FR-02, FR-14, NFR-02] header of every page: links to all six pages (current one aria-current="page") and a language switch to the same page in kk/ru/en', () => {
+  for (const key of PAGE_KEYS) {
+    const [lang] = key.split('/');
+    const id = pageId(key);
+    const { slug } = PAGES.find((p) => p.id === id);
+    const prefix = slug ? '../../' : '../';
+    const header = pages[key].match(/<header class="site-header">[\s\S]*?<\/header>/)[0];
+    const nav = header.match(/<nav class="site-nav" id="site-nav" aria-label="([^"]+)">([\s\S]*?)<\/nav>/);
+    assert.ok(nav, `${key}: page navigation inside the header`);
+    assert.equal(decode(nav[1]), contents[lang].header.navLabel);
+    const links = [...nav[2].matchAll(/<a href="([^"]+)"( aria-current="page")?>([^<]+)<\/a>/g)];
+    assert.deepEqual(links.map((m) => m[1]), PAGES.map((p) => `${prefix}${lang}/${p.slug}`), `${key}: nav hrefs`);
+    assert.deepEqual(links.map((m) => decode(m[3])), PAGES.map((p) => contents[lang].nav[p.id]), `${key}: nav texts`);
+    assert.deepEqual(links.filter((m) => m[2]).map((m) => m[1]), [`${prefix}${lang}/${slug}`], `${key}: exactly the current page is aria-current="page"`);
+    const sw = [...header.matchAll(/<a href="([^"]+)" hreflang="(kk|ru|en)" lang="\2" data-lang-link( aria-current="true")?>/g)];
+    assert.deepEqual(sw.map((m) => m[1]), LANGS.map((l) => `${prefix}${l}/${slug}`), `${key}: language switch opens the same page`);
+    assert.deepEqual(sw.filter((m) => m[3]).map((m) => m[2]), [lang], `${key}: current language marked`);
+    assert.match(header, /<button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav" hidden>/, `${key}: menu button for small screens`);
   }
-  assert.equal((html.match(/<a\b/g) || []).length, 3, 'exactly three links');
+});
+
+test('U-15 [FR-03, AC-04] "/" opens English: .htaccess redirects / to /en/, and dist/index.html is a short English page that refreshes to en/ (if the redirect is ignored) with plain links', () => {
+  // Server redirect on the host (after the HTTPS rule, so http:// still goes to https:// first).
+  assert.match(HTACCESS, /RewriteRule \^\$ https:\/\/%\{HTTP_HOST\}\/en\/ \[L,R=302\]/);
+  assert.ok(HTACCESS.indexOf('RewriteRule ^$') > HTACCESS.indexOf('RewriteRule ^ https://'), 'HTTPS rule first');
+  const html = pages.root;
+  assert.match(html, /^<!doctype html>\s*<html lang="en">/i, 'root fallback page is English');
+  assert.match(html, /<meta charset="utf-8">/);
+  assert.match(html, /<meta http-equiv="refresh" content="0; url=en\/">/, 'meta refresh to en/ (no script needed)');
+  assert.doesNotMatch(html, /<script\b/i, 'no script redirect');
+  assert.ok(html.indexOf('Content-Security-Policy') < html.indexOf('http-equiv="refresh"'), 'CSP first');
+  assert.equal(decode(html.match(/<title>([^<]*)/)[1]), contents.en.pages.home.title);
+  assert.equal(decode(html.match(/<h1>([^<]*)<\/h1>/)[1]), contents.en.about.name);
+  assert.ok(html.includes(contents.en.root.redirect));
+  assert.match(html, new RegExp(`<a class="button button--primary" href="en/" hreflang="en">${contents.en.root.continue}</a>`));
+  // Visitors who want another language can go there directly; each link is named in its own language.
+  for (const [code, name] of [['kk', 'Қазақша'], ['ru', 'Русский']]) {
+    assert.match(html, new RegExp(`<a href="${code}/" hreflang="${code}" lang="${code}">${name}</a>`));
+  }
+  assert.equal((html.match(/<a\b/g) || []).length, 3, 'exactly three links (en, kk, ru)');
   assert.equal((html.match(/<h1[\s>]/g) || []).length, 1, 'exactly one h1');
+  // The 404 page defaults to English too: lang="en", English block first.
+  const nf = pages['404'];
+  assert.match(nf, /^<!doctype html>\s*<html lang="en">/i);
+  assert.equal(decode(nf.match(/<title>([^<]*)/)[1]), contents.en.notFound.title);
+  const order = [...nf.matchAll(/<section class="card" lang="(\w+)">/g)].map((m) => m[1]);
+  assert.deepEqual(order, ['en', 'kk', 'ru']);
 });
 
 test('U-16 [AC-11, NFR-04] built HTML has no e-mail, phone number, prize amount, "lorem" or "TODO"', () => {
@@ -97,26 +143,35 @@ test('U-16 [AC-11, NFR-04] built HTML has no e-mail, phone number, prize amount,
   }
 });
 
-test('U-17 [NFR-06, NFR-05] each language page < 100 KB (HTML+CSS+JS) and loads nothing from other hosts', async () => {
+test('U-17 [NFR-06, NFR-05, NFR-09] every page < 100 KB (HTML+CSS+JS), fonts <= 110 KB, nothing loaded from other hosts', async () => {
   const assetSizes = 0
     + (await stat(path.join(DIST, 'assets', 'css', 'main.css'))).size
     + (await stat(path.join(DIST, 'assets', 'js', 'site.js'))).size
     + (await stat(path.join(DIST, 'assets', 'js', 'request-form.js'))).size;
-  for (const lang of LANGS) {
-    const total = Buffer.byteLength(pages[lang]) + assetSizes;
-    assert.ok(total < 100 * 1024, `[${lang}] page weight ${total} bytes >= 100 KB`);
-    const external = [...pages[lang].matchAll(/<(script|link|img|iframe|source)\b[^>]*\b(src|href)="(https?:)?\/\/[^"]*"/gi)]
+  for (const key of [...PAGE_KEYS, 'root', '404']) {
+    const total = Buffer.byteLength(pages[key]) + assetSizes;
+    assert.ok(total < 100 * 1024, `[${key}] page weight ${total} bytes >= 100 KB`);
+    const external = [...pages[key].matchAll(/<(script|link|img|iframe|source)\b[^>]*\b(src|href)="(https?:)?\/\/[^"]*"/gi)]
       .filter((m) => !/rel="alternate"/.test(m[0]));
-    assert.deepEqual(external.map((m) => m[0]), [], `[${lang}] external resources`);
+    assert.deepEqual(external.map((m) => m[0]), [], `[${key}] external resources`);
   }
   const css = await readFile(path.join(DIST, 'assets', 'css', 'main.css'), 'utf8');
   assert.doesNotMatch(css, /@import|url\(\s*['"]?https?:/i, 'no external fonts or images in CSS');
+  // Run 6: the Montserrat files are in dist/ next to the CSS that references them, with the licence.
+  const fontUrls = [...css.matchAll(/url\("\.\.\/fonts\/([^"]+)"\)/g)].map((m) => m[1]);
+  assert.equal(fontUrls.length, 9);
+  let fontBytes = 0;
+  for (const file of fontUrls) fontBytes += (await stat(path.join(DIST, 'assets', 'fonts', file))).size;
+  assert.ok(fontBytes <= 110 * 1024, `fonts ${fontBytes} bytes > 110 KB`);
+  assert.ok((await stat(path.join(DIST, 'assets', 'fonts', 'OFL-Montserrat.txt'))).size > 1000, 'licence shipped with the font');
+  assert.match(HTACCESS, /AddType font\/woff2 \.woff2/);
 });
 
 test('U-18 [AC-12, AC-13, NFR-05] Synyp.kz is plain text; every external link opens a new tab with rel="noopener noreferrer"', () => {
-  for (const lang of LANGS) {
-    const html = pages[lang];
-    assert.ok(html.includes('Synyp.kz'), `[${lang}] Synyp.kz mentioned`);
+  for (const lang of LANGS) assert.ok(pages[`${lang}/projects`].includes('Synyp.kz'), `[${lang}] Synyp.kz on the projects page`);
+  for (const key of PAGE_KEYS) {
+    const lang = key;
+    const html = pages[key];
     const anchors = [...html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)];
     for (const [, attrs, inner] of anchors) {
       assert.doesNotMatch(inner + attrs, /synyp/i, `[${lang}] Synyp.kz must not be a link`);
@@ -133,7 +188,9 @@ test('U-18 [AC-12, AC-13, NFR-05] Synyp.kz is plain text; every external link op
 
 test('U-19 [NFR-03, AC-13] every link that opens a new tab says so with a visually hidden "(opens in a new tab)" text', () => {
   for (const lang of LANGS) {
-    const anchors = [...pages[lang].matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)].filter(([, attrs]) => /target="_blank"/.test(attrs));
+    // Run 6: the links are spread over the six pages of a language (home, contact, footer of every page).
+    const html = PAGE_KEYS.filter((k) => k.split('/')[0] === lang).map((k) => pages[k]).join('\n');
+    const anchors = [...html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)].filter(([, attrs]) => /target="_blank"/.test(attrs));
     assert.ok(anchors.length >= 3, `[${lang}] new-tab links found`);
     const missing = anchors
       .filter(([, , inner]) => !inner.includes(`<span class="visually-hidden"> ${contents[lang].contact.newTab}</span>`))
@@ -155,7 +212,7 @@ test('U-21 [NFR-05, R-01] security headers in .htaccess and the same CSP (withou
     assert.ok(htaccess.includes(line), `.htaccess misses: ${line}`);
   }
   assert.match(CSP_HEADER, /frame-ancestors 'none'/, 'header forbids framing (clickjacking)');
-  for (const directive of ["default-src 'none'", "script-src 'self'", "style-src 'self'", "img-src 'self'", "base-uri 'none'", "form-action 'none'"]) {
+  for (const directive of ["default-src 'none'", "script-src 'self'", "style-src 'self'", "img-src 'self'", "font-src 'self'", "base-uri 'none'", "form-action 'none'"]) {
     assert.ok(CSP.includes(directive), `CSP misses ${directive}`);
   }
   assert.doesNotMatch(CSP, /unsafe|\*|https?:|frame-ancestors/, 'meta CSP: no wildcards, no other hosts, no unsafe-*, no frame-ancestors');
@@ -177,45 +234,54 @@ test('U-22 [FR-03, R-11] hreflang alternates only with SITE_URL; a local build h
     assert.doesNotMatch(html, /rel="alternate"|hreflang="x-default"/, `${file}: no alternates without SITE_URL`);
     assert.ok(!/\{\{|\}\}/.test(html), `${file}: no unreplaced placeholders`);
   }
-  for (const file of ['kk', 'ru', 'en', 'root']) {
+  for (const file of [...PAGE_KEYS, 'root']) {
     const alternates = [...pages[file].matchAll(/<link rel="alternate" hreflang="[^"]+" href="([^"]+)">/g)].map((m) => m[1]);
     assert.equal(alternates.length, 4, `${file}: 4 alternates with SITE_URL`);
     for (const href of alternates) assert.ok(href.startsWith(`${SITE_URL}/`), `${file}: ${href} is absolute`);
   }
 });
 
-test('U-23 [NFR-03, R-04, R-05, R-06] CSS: cursor blinks a limited number of times, focus stops below the header, decorative prefixes have empty alt text', async () => {
+test('U-23 [NFR-03, NFR-10, R-04, R-05, R-06] CSS: no blinking cursor or other animation, focus stops below the sticky header, no decorative text prefixes, decorative arrow has empty alt text', async () => {
   const css = await readFile(path.join(DIST, 'assets', 'css', 'main.css'), 'utf8');
   assert.doesNotMatch(css, /\binfinite\b/, 'no endless animation (WCAG 2.2.2)');
-  const cursor = css.match(/\.cursor\s*\{[^}]*\}/)[0];
-  const [, duration, count] = cursor.match(/animation:\s*blink\s+([\d.]+)s\s+steps\(1\)\s+(\d+)\s*;/) || [];
-  assert.ok(duration && count, `cursor animation not found: ${cursor}`);
-  assert.ok(Number(duration) * Number(count) <= 5, `cursor blinks ${duration}s x ${count} > 5 s`);
-  assert.match(css, /@keyframes blink \{ 50% \{ opacity: 0; \} \}/, 'opacity is only 0 mid-cycle, so the cursor ends visible');
+  // Run 6: the terminal cursor is gone, so there is no animation at all (R-04 cannot come back).
+  assert.doesNotMatch(css, /@keyframes|animation:\s*(?!none\b)[a-z]/, 'no keyframe animation');
+  assert.doesNotMatch(css, /\.cursor\b/);
 
   const html = css.match(/(^|\n)html\s*\{[^}]*\}/)[0];
   assert.match(html, /scroll-padding-top:\s*calc\(var\(--header-h\) \+ 1rem\)/, 'html has scroll-padding-top for the sticky header');
   assert.doesNotMatch(css, /scroll-margin-top/, 'per-section scroll-margin-top replaced by scroll-padding-top');
 
-  for (const [selector, text] of [['.site-nav a::before', './'], ['.field-error::before, .status--error::before', 'error: '], ['.status--ok::before', 'ok: ']]) {
-    const rule = css.slice(css.indexOf(`${selector} {`));
-    const body = rule.slice(0, rule.indexOf('}'));
-    assert.ok(body.includes(`content: "${text}" / "";`), `${selector}: content must be "${text}" / "" (visual only)`);
+  // R-06: every pseudo-element text is either empty (shapes) or has empty alternative text.
+  const contentsInCss = [...css.matchAll(/content:\s*("[^"]*")(\s*\/\s*"[^"]*")?\s*;/g)];
+  assert.ok(contentsInCss.length > 0);
+  for (const [decl, text, alt] of contentsInCss) {
+    if (text === '""') continue;
+    // Old browsers get the plain declaration first; the next one must give the same text with empty alt text.
+    if (!alt) {
+      assert.ok(css.includes(`content: ${text} / "";`), `${decl}: needs a "content: ${text} / \"\";" twin`);
+      continue;
+    }
+    assert.equal(alt.replace(/\s/g, ''), '/""', `${decl}: alt text must be empty`);
   }
+  for (const text of ['./', 'error: ', 'ok: ', '$ ', '> ']) assert.ok(!css.includes(`content: "${text}"`), `old prefix "${text}" removed`);
 });
 
-test('U-24 [NFR-03, R-07, R-08] logo name starts with its visible text; root h1 parts carry their own lang', () => {
-  for (const lang of LANGS) {
-    const logo = pages[lang].match(/<a class="logo"[^>]*>[\s\S]*?<\/a>/)[0];
-    assert.doesNotMatch(logo, /aria-label/, `[${lang}] logo must not hide its visible text behind aria-label`);
-    const visible = contents[lang].header.logo;
+test('U-24 [NFR-03, R-07, R-08] logo name starts with its visible text (the name); root page parts in other languages carry their own lang', () => {
+  for (const key of PAGE_KEYS) {
+    const [lang] = key.split('/');
+    const logo = pages[key].match(/<a class="logo"[^>]*>[\s\S]*?<\/a>/)[0];
+    assert.doesNotMatch(logo, /aria-label/, `[${key}] logo must not hide its visible text behind aria-label`);
+    const visible = contents[lang].about.name;
     assert.ok(
-      logo.includes(`</span>${visible}<span class="visually-hidden"> — ${contents[lang].header.homeLabel}</span></a>`),
-      `[${lang}] logo: visible "${visible}" first, then the hidden description: ${logo}`,
+      logo.includes(`>${visible}<span class="visually-hidden"> — ${contents[lang].header.homeLabel}</span></a>`),
+      `[${key}] logo: visible "${visible}" first, then the hidden description: ${logo}`,
     );
+    assert.match(logo, new RegExp(`href="${key.includes('/') ? '../../' : '../'}${lang}/"`), `[${key}] logo links to the home page`);
   }
-  const h1 = pages.root.match(/<h1>([\s\S]*?)<\/h1>/)[1];
-  assert.equal(h1, LANGS.map((code) => `<span lang="${code}">${contents[code].about.name}</span>`).join(' · '));
+  // R-08 (run 6): the root page is English (lang="en"); the Kazakh and Russian link names carry their own lang.
+  const links = [...pages.root.matchAll(/<a href="(kk|ru)\/" hreflang="\1" lang="(\w+)">/g)];
+  assert.deepEqual(links.map((m) => [m[1], m[2]]), [['kk', 'kk'], ['ru', 'ru']]);
 });
 
 test('U-25 [R-10] the unit tests build into temporary folders and leave the real dist/ untouched', async () => {

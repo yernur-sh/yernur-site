@@ -22,7 +22,7 @@ Kazakh, Russian and English versions contain the same blocks; translations are w
 | 14 | Privacy statement | yes | yes | yes | Written by me | Owner | Public |
 | 15 | Icons | — | — | — | None used (text / CSS only) | — | — |
 | 16 | Photographs, certificates | — | — | — | None supplied | — | Omitted |
-| 17 | Fonts | — | — | — | System font stack, nothing downloaded | — | — |
+| 17 | Fonts | — | — | — | Montserrat (SIL OFL 1.1, Fontsource @fontsource/montserrat 5.0.19), self-hosted in `assets/fonts/` with its licence `OFL-Montserrat.txt`; no request to Google Fonts or any other host (run 6) | — | — |
 | 18 | Phone, address, e-mail | — | — | — | — | Owner | Private / omitted |
 | 19 | Grades, documents, IDs | — | — | — | — | Owner | Private / omitted |
 | 20 | Synyp.kz user data, other client names, other people's names | — | — | — | — | Third parties | Omitted |
@@ -31,7 +31,7 @@ Kazakh, Russian and English versions contain the same blocks; translations are w
 | Risk | What could go wrong | Measure |
 |---|---|---|
 | Oversharing | Phone, e-mail, address, grades, family details or prize amount end up on the site or in the repo. | Only inventory blocks above are published; automated test scans built HTML for e-mail/phone patterns and forbidden words; no photos; family mentioned only in general. |
-| Copyright | Copying text or design from sample sites, the twin's site, or using unlicensed fonts/icons. | Original text and CSS; no third-party assets; system fonts; sample sites studied only for ideas. |
+| Copyright | Copying text or design from sample sites, the twin's site, or using unlicensed fonts/icons. | Original text and CSS; the only third-party asset is the Montserrat font under the SIL Open Font License 1.1, shipped unchanged with its licence file (allowed by the OFL); sample sites studied only for ideas. |
 | False claims | AI assistant invents courses, numbers, skills or links (e.g. a live Synyp.kz URL). | Only facts from `context.md`; review of every generated string; Synyp.kz not linked until the owner confirms the URL; prize amount never stated. |
 | Bias in generated text | AI text exaggerates ("expert", "best"), uses stereotypes, or translations sound unnatural or change meaning between languages. | Neutral, factual wording; same structure in all three languages; I review kk and ru myself; no superlatives the facts do not support. |
 | Account security | GitHub or InfinityFree account taken over, site defaced, secrets committed. | Strong unique passwords and 2FA on GitHub (and on InfinityFree if available); no passwords, FTP data or tokens in the repo or submission; `.gitignore` for local files; source backed up in GitHub. |

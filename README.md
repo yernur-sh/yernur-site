@@ -3,10 +3,17 @@
 Personal website of Shakhar Yernur (KBTU, Information Systems) in Kazakh, Russian and English.
 KBTU Software Engineering, TSIS #01 "Vibe-Coded Personal Website".
 
-- One long page per language: `/kk/`, `/ru/`, `/en/` (dark "terminal / build log" theme, chronological timeline).
+- Six pages in each language: Home, Education, Journey, Projects, Life and Contact, at `/<lang>/`,
+  `/<lang>/education/`, `/<lang>/journey/`, `/<lang>/projects/`, `/<lang>/life/`, `/<lang>/contact/` for
+  `kk`, `ru` and `en`. English is the default: `/` opens `/en/`.
+- Light, clean, minimalist design: white / very light grey background, dark grey text, one teal accent, simple
+  cards with thin borders and soft shadows, rounded corners, the Montserrat font (self-hosted).
+- Header on every page: links to all six pages (the current one has `aria-current="page"`), a KK | RU | EN switch
+  that opens the same page in the other language, and a menu button on small screens.
 - Languages are pre-rendered at build time by a small Node.js script, so the content is readable without JavaScript.
-- No frameworks, no dependencies, no web fonts, no CDNs; the site itself sets no cookies and uses no trackers or
-  analytics (the free host may add its own technical security cookie).
+- No frameworks, no dependencies, no CDNs, no requests to other hosts (the font files are served by the site
+  itself); the site itself sets no cookies and uses no trackers or analytics (the free host may add its own
+  technical security cookie).
 
 ## Requirements
 Node.js 20 or newer. Nothing to install for the build and the unit tests (`npm install` is not needed).
@@ -16,7 +23,7 @@ The browser tests need Playwright, which is not a project dependency (see below)
 ```sh
 npm run build   # render src/ into dist/ (local build: no hreflang links)
 SITE_URL=https://example.infinityfreeapp.com npm run build:deploy   # deploy build, fails without SITE_URL
-npm run serve   # preview dist/ at http://127.0.0.1:8080/  (PORT=3000 npm run serve to change)
+npm run serve   # preview dist/ at http://127.0.0.1:8080/ ("/" redirects to /en/; PORT=3000 npm run serve to change)
 npm test        # unit tests: node --test tests/*.test.mjs
 npm run test:e2e  # build, then browser tests (Playwright, see tests/e2e/site.e2e.mjs for variables)
 ```
@@ -36,14 +43,18 @@ Other variables: `BASE_URL` (test a deployed copy instead of the local server), 
 ## Structure
 ```
 src/content/{kk,ru,en}.json   every visible string, per language (identical key structure)
-src/template.html             one semantic page template with {{placeholders}}
-src/assets/css/main.css       theme and layout (mobile-first)
-src/assets/js/site.js         mobile menu + language switch keeps the current #section (optional)
+src/template.html             page layout: head, skip link, header (name, KK|RU|EN, menu button, page links),
+                              <main>, footer; the page body goes into {{@main}}
+src/pages/<page>.html         body of each page: home, education, journey, projects, life, contact
+src/assets/css/main.css       light theme, layout (mobile-first) and the @font-face rules
+src/assets/fonts/             Montserrat WOFF2 files (latin, cyrillic, cyrillic-ext x 400/600/700) and
+                              OFL-Montserrat.txt (SIL Open Font License 1.1)
+src/assets/js/site.js         mobile menu + language switch keeps a #fragment such as #request (optional)
 src/assets/js/request-form.js project-request form: validation + pre-filled GitHub issue (optional)
 scripts/build.mjs             build: reads src/, writes dist/, copies assets (file-system work only)
-scripts/lib/render.mjs        pure render functions: key check, HTML escaping, template render, language
-                              switch, root chooser, 404 page, .htaccess text
-scripts/serve.mjs             local static server for dist/
+scripts/lib/render.mjs        pure render functions: key check, HTML escaping, template render, page list,
+                              header navigation, language switch, root page, 404 page, .htaccess text
+scripts/serve.mjs             local static server for dist/ ("/" -> "/en/" like the .htaccess)
 docs/                         requirements, design, privacy, testing, diagrams
 tests/                        unit tests (*.test.mjs) and browser tests (e2e/site.e2e.mjs)
 dist/                         build output (git-ignored), upload this folder to the host
@@ -51,11 +62,15 @@ dist/                         build output (git-ignored), upload this folder to 
 
 ## Build output
 ```
-dist/index.html      language chooser: three labelled links, texts in kk/ru/en, no automatic redirect
-dist/kk|ru|en/       language pages with correct <html lang>, title, description, hreflang links
-dist/404.html        translated 404 page (all three languages)
-dist/.htaccess       force HTTPS, security headers (CSP, nosniff, Referrer-Policy, HSTS), UTF-8, custom 404
-dist/assets/         CSS and JS
+dist/index.html                fallback for "/" if a host ignores the redirect: short English page with a link and
+                               a meta refresh to en/, plus links to kk/ and ru/
+dist/kk|ru|en/index.html       home page of each language
+dist/kk|ru|en/<page>/index.html education, journey, projects, life, contact: correct <html lang>, own title and
+                               description, hreflang links to the same page in the other languages (with SITE_URL)
+dist/404.html                  404 page: English first, then Kazakh and Russian
+dist/.htaccess                 force HTTPS, "/" -> "/en/", security headers (CSP, nosniff, Referrer-Policy, HSTS),
+                               UTF-8, font/woff2 type, custom 404
+dist/assets/                   CSS, JS and fonts
 ```
 
 ## Project-request form
@@ -71,5 +86,14 @@ Run `SITE_URL=https://<subdomain> npm run build:deploy`, then upload the content
 `.htaccess`) to `htdocs/` on the InfinityFree subdomain. Every page also carries the Content-Security-Policy as a
 `<meta>` tag, in case the host ignores the `.htaccess` headers.
 
+## Font
+The site uses **Montserrat** (Copyright 2011 The Montserrat Project Authors), taken from the Fontsource package
+`@fontsource/montserrat` 5.0.19 and licensed under the **SIL Open Font License 1.1**. Only the latin, cyrillic and
+cyrillic-ext subsets in weights 400, 600 and 700 are shipped (`src/assets/fonts/`, about 98 KB together); the
+licence text is next to them as `OFL-Montserrat.txt`. The files are served by the site itself: no Google Fonts or
+other CDN request, and the CSP allows fonts only from the site (`font-src 'self'`). The `@font-face` rules in
+`main.css` use the subsets' `unicode-range` and `font-display: swap`, so a page loads only the subsets it needs.
+The Kazakh letters ә ғ қ ң ө ү һ are in cyrillic-ext, і and ұ in cyrillic.
+
 ## License
-MIT, see `LICENSE`.
+Code and texts: MIT, see `LICENSE`. Font: SIL Open Font License 1.1, see `src/assets/fonts/OFL-Montserrat.txt`.
