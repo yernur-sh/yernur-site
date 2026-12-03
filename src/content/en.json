@@ -1,0 +1,181 @@
+{
+  "meta": {
+    "title": "Shakhar Yernur — Information Systems student at KBTU",
+    "description": "Personal website of Shakhar Yernur, an Information Systems student at KBTU who builds websites and mobile apps on order: education, timeline, courses, projects and a project-request form."
+  },
+  "skip": "Skip to content",
+  "header": {
+    "logo": "~/yernur",
+    "homeLabel": "Shakhar Yernur, top of the page",
+    "langLabel": "Language",
+    "navLabel": "Page sections",
+    "menu": "Menu"
+  },
+  "cmd": {
+    "about": "whoami",
+    "education": "cat education.txt",
+    "timeline": "git log --reverse",
+    "courses": "ls courses/",
+    "projects": "ls projects/",
+    "life": "cat hobbies.txt",
+    "contact": "cat contact.txt",
+    "request": "./request.sh"
+  },
+  "nav": {
+    "about": "About",
+    "education": "Education",
+    "timeline": "Timeline",
+    "courses": "Courses",
+    "projects": "Projects",
+    "life": "Life",
+    "contact": "Contact"
+  },
+  "about": {
+    "name": "Shakhar Yernur",
+    "lead": "I study Information Systems at KBTU, the Kazakh-British Technical University.",
+    "freelance": "I build websites and mobile apps on order.",
+    "ctaRequest": "Request a project",
+    "ctaGithub": "GitHub"
+  },
+  "education": {
+    "heading": "Education",
+    "kbtu": {
+      "title": "KBTU — Kazakh-British Technical University",
+      "text": "Major: Information Systems."
+    },
+    "school": {
+      "title": "School No. 264, Kyzylorda",
+      "text": "My previous school, in Kyzylorda."
+    }
+  },
+  "timeline": {
+    "heading": "My path",
+    "intro": "From school to today and beyond, in order.",
+    "tagDone": "done",
+    "tagNow": "now",
+    "tagNext": "next",
+    "school": {
+      "title": "School No. 264, Kyzylorda",
+      "text": "I studied at School No. 264 in Kyzylorda."
+    },
+    "inofest": {
+      "title": "2nd place at Inofest",
+      "text": "Together with my twin brother Shakhar Yelnur, I took 2nd place at the Inofest innovation competition in Kyzylorda, and we received a cash prize."
+    },
+    "kbtu": {
+      "title": "KBTU, Information Systems",
+      "text": "I entered the Kazakh-British Technical University, where I study Information Systems."
+    },
+    "freelance": {
+      "title": "Freelance",
+      "text": "I build websites and mobile apps on order."
+    },
+    "synyp": {
+      "title": "Synyp.kz",
+      "text": "My main project: a school platform that connects parents and the teacher."
+    },
+    "plans": {
+      "title": "Next: a master's degree abroad",
+      "text": "I plan to do a master's degree abroad and keep growing in my career."
+    }
+  },
+  "courses": {
+    "heading": "Completed courses",
+    "intro": "Courses that taught me networking and code structure.",
+    "oop": {
+      "title": "Object-Oriented Programming",
+      "text": "Taught me to give code a clear structure."
+    },
+    "networks": {
+      "title": "Computer Networks",
+      "text": "Taught me how computer networks work."
+    },
+    "principles": {
+      "title": "Principles of Programming",
+      "text": "Gave me the basics of well-structured code."
+    }
+  },
+  "projects": {
+    "heading": "Projects",
+    "synyp": {
+      "title": "Synyp.kz",
+      "lead": "My main project: a school platform for parents and the teacher.",
+      "featuresLabel": "Features",
+      "f1": "Parents follow the daily lessons and the teacher.",
+      "f2": "Parents and the teacher give and receive feedback.",
+      "f3": "An integrated AI assistant gives feedback.",
+      "f4": "A confidential chat between parents and the teacher."
+    },
+    "freelance": {
+      "title": "Work on order",
+      "text": "I build websites and mobile apps on order. Have an idea? Send a request with the form below."
+    }
+  },
+  "life": {
+    "heading": "Hobbies and life",
+    "hobbiesTitle": "Hobbies",
+    "running": "Running",
+    "games": "Video games",
+    "coding": "Coding",
+    "outsideTitle": "Outside study",
+    "outsideText": "I go hiking in the mountains and spend time in nature with my family."
+  },
+  "contact": {
+    "heading": "Contact",
+    "intro": "You can reach me on GitHub or send a project request with the form below.",
+    "githubLabel": "Professional profile",
+    "githubText": "github.com/yernur-sh",
+    "newTab": "(opens in a new tab)"
+  },
+  "request": {
+    "heading": "Request a project",
+    "intro": "Need a website or a mobile app? Describe it in a few words. The form opens a pre-filled issue on GitHub; you check it and submit it there yourself.",
+    "publicWarning": "Your request becomes a public GitHub issue, so do not include personal data such as a phone number, e-mail or address.",
+    "noscript": "The form needs JavaScript. You can also open a new GitHub issue directly:",
+    "noscriptLink": "open an issue",
+    "nameLabel": "Name or nickname",
+    "nameHint": "Shown publicly in the GitHub issue.",
+    "typeLabel": "Project type",
+    "typePlaceholder": "Choose a type",
+    "typeWebsite": "Website",
+    "typeMobile": "Mobile app",
+    "typeOther": "Other",
+    "descriptionLabel": "Short description",
+    "descriptionHint": "From 20 to 1000 characters.",
+    "submit": "Open request on GitHub",
+    "errors": {
+      "summary": "Please fix the highlighted fields.",
+      "nameRequired": "Please enter your name or nickname.",
+      "nameTooShort": "The name must be at least 2 characters long.",
+      "nameTooLong": "The name must be at most 80 characters long.",
+      "typeRequired": "Please choose a project type.",
+      "descriptionRequired": "Please describe your project in a few words.",
+      "descriptionTooShort": "The description must be at least 20 characters long.",
+      "descriptionTooLong": "The description must be at most 1000 characters long."
+    },
+    "success": "Done. GitHub has opened in a new tab with your request. Check it and submit it there.",
+    "successLinkIntro": "If the tab did not open, use this link:",
+    "successLink": "Open the issue on GitHub",
+    "issue": {
+      "titlePrefix": "Project request",
+      "name": "Name",
+      "type": "Project type",
+      "description": "Description",
+      "footer": "Sent from the request form on yernur-site."
+    }
+  },
+  "footer": {
+    "privacyLabel": "Privacy",
+    "privacy": "This site has no cookies, trackers or analytics, and nothing you type into the form is stored.",
+    "built": "Built by a small Node.js script. No frameworks, no external fonts.",
+    "toTop": "Back to top"
+  },
+  "root": {
+    "choose": "Choose a language"
+  },
+  "notFound": {
+    "title": "404 — page not found",
+    "text": "This page does not exist.",
+    "back": "Go to the home page"
+  }
+}

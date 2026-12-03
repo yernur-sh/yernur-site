@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="{{@lang}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{meta.title}}</title>
+  <meta name="description" content="{{meta.description}}">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0b0f14">
+{{@alternates}}
+  <link rel="stylesheet" href="../assets/css/main.css">
+  <script src="../assets/js/site.js" defer></script>
+  <script type="module" src="../assets/js/request-form.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#content">{{skip}}</a>
+
+  <header class="site-header" id="top">
+    <a class="logo" href="#about" aria-label="{{header.homeLabel}}"><span class="prompt" aria-hidden="true">&gt;</span> {{header.logo}}</a>
+    <nav class="lang-switch" aria-label="{{header.langLabel}}">
+{{@langSwitch}}
+    </nav>
+    <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav" hidden>{{header.menu}}</button>
+  </header>
+
+  <div class="layout">
+    <nav class="site-nav" id="site-nav" aria-label="{{header.navLabel}}">
+      <ul>
+        <li><a href="#about">{{nav.about}}</a></li>
+        <li><a href="#education">{{nav.education}}</a></li>
+        <li><a href="#timeline">{{nav.timeline}}</a></li>
+        <li><a href="#courses">{{nav.courses}}</a></li>
+        <li><a href="#projects">{{nav.projects}}</a></li>
+        <li><a href="#life">{{nav.life}}</a></li>
+        <li><a href="#contact">{{nav.contact}}</a></li>
+      </ul>
+    </nav>
+
+    <main id="content" tabindex="-1">
+      <section id="about" class="section section--hero" aria-labelledby="about-title">
+        <p class="cmd" aria-hidden="true">{{cmd.about}}</p>
+        <h1 id="about-title">{{about.name}}<span class="cursor" aria-hidden="true"></span></h1>
+        <p class="lead">{{about.lead}}</p>
+        <p>{{about.freelance}}</p>
+        <p class="actions">
+          <a class="button button--primary" href="#request">{{about.ctaRequest}}</a>
+          <a class="button" href="https://github.com/yernur-sh" target="_blank" rel="noopener noreferrer">{{about.ctaGithub}}<span class="visually-hidden"> {{contact.newTab}}</span></a>
+        </p>
+      </section>
+
+      <section id="education" class="section" aria-labelledby="education-title">
+        <p class="cmd" aria-hidden="true">{{cmd.education}}</p>
+        <h2 id="education-title">{{education.heading}}</h2>
+        <ul class="cards">
+          <li class="card">
+            <h3>{{education.kbtu.title}}</h3>
+            <p>{{education.kbtu.text}}</p>
+          </li>
+          <li class="card">
+            <h3>{{education.school.title}}</h3>
+            <p>{{education.school.text}}</p>
+          </li>
+        </ul>
+      </section>
+
+      <section id="timeline" class="section" aria-labelledby="timeline-title">
+        <p class="cmd" aria-hidden="true">{{cmd.timeline}}</p>
+        <h2 id="timeline-title">{{timeline.heading}}</h2>
+        <p>{{timeline.intro}}</p>
+        <ol class="timeline">
+          <li class="timeline__item">
+            <p class="tag tag--done">{{timeline.tagDone}}</p>
+            <h3>{{timeline.school.title}}</h3>
+            <p>{{timeline.school.text}}</p>
+          </li>
+          <li class="timeline__item">
+            <p class="tag tag--done">{{timeline.tagDone}}</p>
+            <h3>{{timeline.inofest.title}}</h3>
+            <p>{{timeline.inofest.text}}</p>
+          </li>
+          <li class="timeline__item">
+            <p class="tag tag--now">{{timeline.tagNow}}</p>
+            <h3>{{timeline.kbtu.title}}</h3>
+            <p>{{timeline.kbtu.text}}</p>
+          </li>
+          <li class="timeline__item">
+            <p class="tag tag--now">{{timeline.tagNow}}</p>
+            <h3>{{timeline.freelance.title}}</h3>
+            <p>{{timeline.freelance.text}}</p>
+          </li>
+          <li class="timeline__item">
+            <p class="tag tag--now">{{timeline.tagNow}}</p>
+            <h3>{{timeline.synyp.title}}</h3>
+            <p>{{timeline.synyp.text}}</p>
+          </li>
+          <li class="timeline__item timeline__item--next">
+            <p class="tag tag--next">{{timeline.tagNext}}</p>
+            <h3>{{timeline.plans.title}}</h3>
+            <p>{{timeline.plans.text}}</p>
+          </li>
+        </ol>
+      </section>
+
+      <section id="courses" class="section" aria-labelledby="courses-title">
+        <p class="cmd" aria-hidden="true">{{cmd.courses}}</p>
+        <h2 id="courses-title">{{courses.heading}}</h2>
+        <p>{{courses.intro}}</p>
+        <ul class="cards cards--three">
+          <li class="card">
+            <h3>{{courses.oop.title}}</h3>
+            <p>{{courses.oop.text}}</p>
+          </li>
+          <li class="card">
+            <h3>{{courses.networks.title}}</h3>
+            <p>{{courses.networks.text}}</p>
+          </li>
+          <li class="card">
+            <h3>{{courses.principles.title}}</h3>
+            <p>{{courses.principles.text}}</p>
+          </li>
+        </ul>
+      </section>
+
+      <section id="projects" class="section" aria-labelledby="projects-title">
+        <p class="cmd" aria-hidden="true">{{cmd.projects}}</p>
+        <h2 id="projects-title">{{projects.heading}}</h2>
+        <article class="card card--project">
+          <h3 class="project-name">{{projects.synyp.title}}</h3>
+          <p>{{projects.synyp.lead}}</p>
+          <h4>{{projects.synyp.featuresLabel}}</h4>
+          <ul class="list">
+            <li>{{projects.synyp.f1}}</li>
+            <li>{{projects.synyp.f2}}</li>
+            <li>{{projects.synyp.f3}}</li>
+            <li>{{projects.synyp.f4}}</li>
+          </ul>
+        </article>
+        <article class="card">
+          <h3>{{projects.freelance.title}}</h3>
+          <p>{{projects.freelance.text}}</p>
+        </article>
+      </section>
+
+      <section id="life" class="section" aria-labelledby="life-title">
+        <p class="cmd" aria-hidden="true">{{cmd.life}}</p>
+        <h2 id="life-title">{{life.heading}}</h2>
+        <div class="cards">
+          <div class="card">
+            <h3>{{life.hobbiesTitle}}</h3>
+            <ul class="list">
+              <li>{{life.running}}</li>
+              <li>{{life.games}}</li>
+              <li>{{life.coding}}</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3>{{life.outsideTitle}}</h3>
+            <p>{{life.outsideText}}</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="contact" class="section" aria-labelledby="contact-title">
+        <p class="cmd" aria-hidden="true">{{cmd.contact}}</p>
+        <h2 id="contact-title">{{contact.heading}}</h2>
+        <p>{{contact.intro}}</p>
+        <p class="github">
+          <span class="github__label">{{contact.githubLabel}}:</span>
+          <a href="https://github.com/yernur-sh" target="_blank" rel="noopener noreferrer">{{contact.githubText}}<span class="visually-hidden"> {{contact.newTab}}</span></a>
+        </p>
+
+        <section id="request" class="request" aria-labelledby="request-title">
+          <p class="cmd" aria-hidden="true">{{cmd.request}}</p>
+          <h3 id="request-title">{{request.heading}}</h3>
+          <p>{{request.intro}}</p>
+
+          <noscript>
+            <p class="notice">{{request.noscript}}
+              <a href="https://github.com/yernur-sh/yernur-site/issues/new" target="_blank" rel="noopener noreferrer">{{request.noscriptLink}}</a></p>
+          </noscript>
+
+          <form class="request-form" id="request-form"
+            data-msg-summary="{{request.errors.summary}}"
+            data-msg-name-required="{{request.errors.nameRequired}}"
+            data-msg-name-too-short="{{request.errors.nameTooShort}}"
+            data-msg-name-too-long="{{request.errors.nameTooLong}}"
+            data-msg-type-required="{{request.errors.typeRequired}}"
+            data-msg-description-required="{{request.errors.descriptionRequired}}"
+            data-msg-description-too-short="{{request.errors.descriptionTooShort}}"
+            data-msg-description-too-long="{{request.errors.descriptionTooLong}}"
+            data-msg-success="{{request.success}}"
+            data-msg-success-link-intro="{{request.successLinkIntro}}"
+            data-msg-success-link="{{request.successLink}}"
+            data-issue-title-prefix="{{request.issue.titlePrefix}}"
+            data-issue-name="{{request.issue.name}}"
+            data-issue-type="{{request.issue.type}}"
+            data-issue-description="{{request.issue.description}}"
+            data-issue-footer="{{request.issue.footer}}">
+            <div class="field">
+              <label for="req-name">{{request.nameLabel}}</label>
+              <p class="hint" id="req-name-hint">{{request.nameHint}}</p>
+              <input id="req-name" name="name" type="text" autocomplete="nickname" required aria-describedby="req-name-hint req-name-error">
+              <p class="field-error" id="req-name-error" hidden></p>
+            </div>
+            <div class="field">
+              <label for="req-type">{{request.typeLabel}}</label>
+              <select id="req-type" name="type" required aria-describedby="req-type-error">
+                <option value="">{{request.typePlaceholder}}</option>
+                <option value="website">{{request.typeWebsite}}</option>
+                <option value="mobile">{{request.typeMobile}}</option>
+                <option value="other">{{request.typeOther}}</option>
+              </select>
+              <p class="field-error" id="req-type-error" hidden></p>
+            </div>
+            <div class="field">
+              <label for="req-description">{{request.descriptionLabel}}</label>
+              <p class="hint" id="req-description-hint">{{request.descriptionHint}}</p>
+              <textarea id="req-description" name="description" rows="5" required aria-describedby="req-description-hint req-description-error"></textarea>
+              <p class="field-error" id="req-description-error" hidden></p>
+            </div>
+            <p class="warning" id="req-warning">{{request.publicWarning}}</p>
+            <p class="form-actions">
+              <button class="button button--primary" type="submit" disabled aria-describedby="req-warning">{{request.submit}}</button>
+            </p>
+            <div class="status" id="req-status" role="status" aria-live="polite"></div>
+          </form>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <p><strong>{{footer.privacyLabel}}:</strong> {{footer.privacy}}</p>
+    <p>{{footer.built}}</p>
+    <p class="footer-links">
+      <a href="https://github.com/yernur-sh" target="_blank" rel="noopener noreferrer">{{about.ctaGithub}}<span class="visually-hidden"> {{contact.newTab}}</span></a>
+      <a href="#top">{{footer.toTop}}</a>
+    </p>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{
+  "name": "yernur-site",
+  "version": "0.1.0",
+  "description": "Personal website of Shakhar Yernur in Kazakh, Russian and English, pre-rendered by a small Node.js build script.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "author": "Shakhar Yernur",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yernur-sh/yernur-site.git"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "serve": "node scripts/serve.mjs",
+    "test": "node --test tests/*.test.mjs"
+  }
+}

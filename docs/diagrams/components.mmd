@@ -1,0 +1,53 @@
+flowchart LR
+    subgraph Source["Repository (source)"]
+        KK["content/kk.json"]
+        RU["content/ru.json"]
+        EN["content/en.json"]
+        TPL["src/template.html"]
+        CSS["src/style.css"]
+        FJS["src/form.js"]
+    end
+
+    subgraph Build["Build (Node.js, built-in modules)"]
+        BS["build.mjs<br/>key check + HTML escape + render"]
+    end
+
+    subgraph Dist["dist/ (static output)"]
+        ROOT["index.html<br/>language chooser"]
+        PKK["kk/index.html"]
+        PRU["ru/index.html"]
+        PEN["en/index.html"]
+        ASSETS["assets/style.css, form.js"]
+    end
+
+    subgraph Tests["Tests"]
+        UT["node --test<br/>keys, metadata, forbidden data"]
+        PW["Playwright + Chrome<br/>switching, mobile, form, a11y"]
+    end
+
+    subgraph Page["Language page components"]
+        SKIP["SkipLink"]
+        HDR["Header + LanguageSwitch"]
+        NAV["SideNav / MobileMenu"]
+        SEC["Sections: about, education, courses,<br/>timeline, life, projects, plans"]
+        FORM["RequestForm + localized validation"]
+        FTR["Footer: GitHub + PrivacyStatement"]
+    end
+
+    HOST["InfinityFree subdomain (HTTPS)"]
+
+    KK --> BS
+    RU --> BS
+    EN --> BS
+    TPL --> BS
+    CSS --> BS
+    FJS --> BS
+    BS --> ROOT
+    BS --> PKK
+    BS --> PRU
+    BS --> PEN
+    BS --> ASSETS
+    UT -. checks .-> Dist
+    PW -. checks .-> Dist
+    Dist -- "FTP / File Manager" --> HOST
+    PEN --> Page

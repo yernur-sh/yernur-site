@@ -1,0 +1,28 @@
+sequenceDiagram
+    title Visitor switches language and sends a project request
+    actor V as Visitor
+    participant B as Browser
+    participant H as InfinityFree (HTTPS, static files)
+    participant JS as form.js (optional)
+
+    V->>B: Open https://subdomain/ (root)
+    B->>H: GET /
+    H-->>B: index.html (language chooser)
+    V->>B: Choose "EN"
+    B->>H: GET /en/
+    H-->>B: en/index.html + style.css + form.js
+    V->>B: Click "projects" in nav
+    B->>B: Scroll to #projects
+    V->>B: Click "RU" in language switch
+    JS->>B: Append current hash (#projects) to link
+    B->>H: GET /ru/#projects
+    H-->>B: ru/index.html
+    B->>B: Scroll to #projects (Russian)
+    V->>B: Fill request form and press Submit
+    JS->>JS: Validate fields
+    alt invalid input
+        JS-->>V: Show localized error next to each invalid field
+    else valid input
+        JS-->>V: Show localized confirmation and request text to send via GitHub
+    end
+    Note over B,H: No data is sent to the server, nothing is stored
