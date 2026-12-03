@@ -430,3 +430,18 @@ characters of the file's SHA-256>` (`versionAssets` in `scripts/lib/render.mjs`)
 `Cache-Control: no-cache` for HTML, so a new upload is picked up at once. New unit test U-33 checks the pure helper,
 that every CSS/JS link in all 20 built pages carries the hash of the current file, and the `.htaccess` rule.
 Result: `npm test` 33/33 (`../evidence/test_unit_run7.log`); `npm run test:e2e` 46/46 (`../evidence/test_e2e_run7.log`).
+
+## 9. Deployed site after iteration 3 (redesign and cache busting, commit 0b50980)
+
+Built with `SITE_URL=https://yernur-sh.infinityfreeapp.com npm run build:deploy` and uploaded with the File Manager.
+Checked in a fresh browser: `/` opens `/en/`, the CSS link is `main.css?v=0bbb08b4fc`, body background
+rgb(246, 247, 249), font Montserrat, HTML `Cache-Control: no-cache`.
+
+| Run | Log | Tests | Pass | Fail | Notes |
+|-----|-----|-------|------|------|-------|
+| Deployed 3 (Chrome) | `test_e2e_deployed_run3_chrome.log` | 23 | 22 | 1 | E-14 only (H-01). |
+| Deployed 3 (Chromium) | `test_e2e_deployed_run3_chromium.log` | 23 | 20 | 3 | E-14 (H-01); E-02 and E-18 failed with `net::ERR_NETWORK_IO_SUSPENDED` on the test computer (network suspended), not a site result. |
+| Deployed 3 (Chromium, E-02 and E-18 again) | `test_e2e_deployed_run3_chromium_E-02_E-18_rerun.log` | 2 | 2 | 0 | Both pass. |
+
+Final deployed result after iteration 3: every check passes in Chrome and Chromium except E-14, which fails only
+because of the host limitation H-01. Screenshots: `../evidence/screenshots_deployed_run3/`.
