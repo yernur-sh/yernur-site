@@ -5,11 +5,12 @@
 //   npm run build                                   # local build, no hreflang links (SITE_URL not set)
 //   SITE_URL=https://<subdomain> npm run build:deploy  # deploy build; fails if SITE_URL is missing
 import { readFile, writeFile, mkdir, rm, cp } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { LANGUAGES, PAGES, checkKeys, languagePage, rootPage, notFoundPage, HTACCESS } from './lib/render.mjs';
+import { LANGUAGES, PAGES, checkKeys, languagePage, rootPage, notFoundPage, HTACCESS, VERSIONED_ASSETS, versionAssets } from './lib/render.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.join(ROOT, 'src');
@@ -49,11 +50,17 @@ export async function build({ siteUrl = process.env.SITE_URL || '', outDir = DIS
     const relative = path.relative(ROOT, path.join(out, rel));
     return relative.startsWith('..') || path.isAbsolute(relative) ? path.join(out, rel) : relative;
   };
+  // Cache busting: every page links CSS/JS with ?v=<first 10 hex chars of the file's SHA-256>.
+  const versions = {};
+  for (const asset of VERSIONED_ASSETS) {
+    const bytes = await readFile(path.join(SRC, asset.replace(/^assets\//, 'assets/')));
+    versions[asset] = createHash('sha256').update(bytes).digest('hex').slice(0, 10);
+  }
   const written = [];
   const write = async (rel, text) => {
     const file = path.join(out, rel);
     await mkdir(path.dirname(file), { recursive: true });
-    await writeFile(file, text, 'utf8');
+    await writeFile(file, rel.endsWith('.html') ? versionAssets(text, versions) : text, 'utf8');
     written.push(shown(rel));
   };
 

@@ -263,9 +263,33 @@ AddDefaultCharset UTF-8
 AddCharset UTF-8 .html .css .js .json .txt
 AddType font/woff2 .woff2
 
+# Caching: the free host adds "max-age=2592000" (30 days) to every file. HTML must be revalidated on every visit;
+# CSS and JS are linked with ?v=<content hash>, so a new build always gets new URLs and old copies are never reused.
+<IfModule mod_headers.c>
+  <FilesMatch "\\.html$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>
+
 # Custom 404 page
 ErrorDocument 404 /404.html
 `;
+
+/** The CSS and JS files linked from every page; their links get ?v=<content hash> (see versionAssets). */
+export const VERSIONED_ASSETS = ['assets/css/main.css', 'assets/js/site.js', 'assets/js/request-form.js'];
+
+/**
+ * Add a cache-busting version to every link of a versioned asset in a built page, e.g.
+ * href="../../assets/css/main.css" -> href="../../assets/css/main.css?v=1a2b3c4d". Pure; versions maps asset -> hash.
+ * Throws if a versioned asset has no version, so a page can never link a stale file without noticing.
+ */
+export function versionAssets(html, versions) {
+  return html.replace(/((?:href|src)="[^"]*?)(assets\/(?:css|js)\/[\w.-]+\.(?:css|js))"/g, (match, before, asset) => {
+    if (!VERSIONED_ASSETS.includes(asset)) return match;
+    if (!versions[asset]) throw new Error(`No version for ${asset}`);
+    return `${before}${asset}?v=${versions[asset]}"`;
+  });
+}
 
 /**
  * Render one page of one language: the page body (src/pages/<id>.html) inside the layout (src/template.html).

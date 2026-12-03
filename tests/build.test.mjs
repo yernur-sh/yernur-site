@@ -486,3 +486,31 @@ test('U-31 [NFR-10] owner feedback: no terminal / coding look left in templates,
   assert.doesNotMatch(css, /color-scheme:\s*dark/);
   assert.match(templates['template.html'], /<meta name="color-scheme" content="light">/);
 });
+
+test('U-33 [H-03, NFR-06] cache busting: every CSS/JS link of every built page carries the hash of the current file; HTML is not cached', async () => {
+  const { versionAssets, VERSIONED_ASSETS } = await import('../scripts/lib/render.mjs');
+  const { createHash } = await import('node:crypto');
+  const { mkdtemp, readFile: rf, rm: rmDir } = await import('node:fs/promises');
+  const os = await import('node:os');
+  const { build } = await import('../scripts/build.mjs');
+  // Pure helper.
+  assert.equal(versionAssets('<link href="../assets/css/main.css">', { 'assets/css/main.css': 'abc' }), '<link href="../assets/css/main.css?v=abc">');
+  assert.equal(versionAssets('<a href="assets/css/other.css">', {}), '<a href="assets/css/other.css">', 'other files untouched');
+  assert.throws(() => versionAssets('<script src="assets/js/site.js"></script>', {}), /No version/);
+  // Real build into a temporary folder.
+  const out = await mkdtemp(path.join(os.tmpdir(), 'yernur-cache-'));
+  try {
+    await build({ outDir: out });
+    const expected = {};
+    for (const a of VERSIONED_ASSETS) expected[a] = createHash('sha256').update(await rf(path.join(ROOT, 'src', a))).digest('hex').slice(0, 10);
+    const pages = ['index.html', '404.html', ...['kk', 'ru', 'en'].flatMap((l) => ['', 'education/', 'journey/', 'projects/', 'life/', 'contact/'].map((p) => `${l}/${p}index.html`))];
+    for (const p of pages) {
+      const html = await rf(path.join(out, p), 'utf8');
+      const links = [...html.matchAll(/(?:href|src)="[^"]*(assets\/(?:css|js)\/[\w.-]+\.(?:css|js))(\?v=[0-9a-f]+)?"/g)];
+      assert.ok(links.length >= 1, `${p} links CSS`);
+      for (const [, asset, v] of links) assert.equal(v, `?v=${expected[asset]}`, `${p}: ${asset}`);
+    }
+    const htaccess = await rf(path.join(out, '.htaccess'), 'utf8');
+    assert.match(htaccess, /<FilesMatch "\\\.html\$">\s*Header set Cache-Control "no-cache"/);
+  } finally { await rmDir(out, { recursive: true, force: true }); }
+});

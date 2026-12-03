@@ -419,3 +419,14 @@ Development runs before the official run (single browser, output in a temporary 
 | NFR-05, NFR-06 (CSP `font-src 'self'`, font budget) | U-17, U-21, E-06, E-21 |
 | NFR-09 (Montserrat, Kazakh letters, no other host) | U-30, E-22, E-06, E-16 |
 | NFR-10 (light design, no terminal elements) | U-31, U-23, E-23 |
+
+## 8. Run 7 (cache busting after the redesign upload)
+
+After the redesigned build was uploaded, a browser that had visited the old site still showed the new HTML with the
+old dark stylesheet: the host sends `Cache-Control: max-age=2592000` (30 days) for every file (H-03) and
+`assets/css/main.css` kept the same URL. A fresh browser got the new CSS (checked: body background
+rgb(246, 247, 249)), so the files on the host were correct. Fix: the build links CSS and JS with `?v=<first 10 hex
+characters of the file's SHA-256>` (`versionAssets` in `scripts/lib/render.mjs`), and `.htaccess` sends
+`Cache-Control: no-cache` for HTML, so a new upload is picked up at once. New unit test U-33 checks the pure helper,
+that every CSS/JS link in all 20 built pages carries the hash of the current file, and the `.htaccess` rule.
+Result: `npm test` 33/33 (`../evidence/test_unit_run7.log`); `npm run test:e2e` 46/46 (`../evidence/test_e2e_run7.log`).
