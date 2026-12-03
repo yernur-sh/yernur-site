@@ -286,3 +286,32 @@ explains nor rules out the earlier stops.
   `../evidence/test_e2e_run3_attempt1.log`, `../evidence/test_e2e_run3_attempt2.log`). The following
   Chromium-only run and two full runs passed (the last one is the run 3 log). Cause not found; the e2e script now
   logs `# [serve] local server stopped unexpectedly: code=... signal=...` if it happens again.
+
+## 6. Deployed site (https://yernur-sh.infinityfreeapp.com/)
+
+Built with `SITE_URL=https://yernur-sh.infinityfreeapp.com npm run build:deploy` and uploaded as `dist/` through the
+InfinityFree File Manager. Tests: `BASE_URL=https://yernur-sh.infinityfreeapp.com BROWSERS=<browser> npm run test:e2e`.
+The host answers a new visitor with a JavaScript bot-check page that sets a cookie `__test`; the browser tests now
+pass this check once per browser and reuse the cookie (the pages are unchanged). Run 5 (local, after this test
+change): `npm test` 28/28, `npm run test:e2e` 42/42 (`../evidence/test_unit_run5.log`, `../evidence/test_e2e_run5.log`).
+
+| Run | Log | Tests | Pass | Fail | Notes |
+|-----|-----|-------|------|------|-------|
+| Deployed 1 (Chrome) | `test_e2e_deployed_run1_chrome.log` | 21 | 19 | 2 | E-16: the host's `__test` cookie was counted as a site cookie (see H-02; E-16 now allows only the host's own bot-check cookie with the same name and value). E-14: see H-01. |
+| Deployed 2 (Chrome) | `test_e2e_deployed_run2_chrome.log` | 21 | 19 | 2 | E-14 (H-01). E-03: `page.goto` timeout after 30 s on `/kk/`; E-03 alone passed right after (`test_e2e_deployed_run2_chrome_E-03_rerun.log`, 1/1), so it is recorded as a slow host response (H-03), not a defect. |
+| Deployed 2 (Chromium) | `test_e2e_deployed_run2_chromium.log` | 21 | 20 | 1 | E-14 only (H-01). |
+
+Headers checked with a real browser session (`../evidence/deployed_headers_check.log`): `http://` → 301 to `https://`;
+`Content-Security-Policy` (with `frame-ancestors 'none'`), `Strict-Transport-Security: max-age=31536000`,
+`X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`; HTML, CSS and JS with `charset=utf-8`; unknown
+pages return 404. Screenshots of the deployed site: `../evidence/screenshots_deployed/`.
+
+Hosting limitations observed:
+
+- **H-01** A request for `/.htaccess` is closed by the host's front proxy without an answer (`socket hang up`)
+  instead of returning 404. The file is not served, so the protection works, but E-14 (which expects status 404) fails
+  on the host. The test is left unchanged and this is recorded as a host limitation.
+- **H-02** The host sets its own technical cookie `__test` (bot check, not HttpOnly, about 6 hours). The site itself
+  sets no cookie; the privacy text in kk/ru/en already says that the free host may set a technical security cookie.
+- **H-03** The host is sometimes slow (one 30 s page timeout) and adds `Cache-Control: max-age=2592000` to HTML,
+  so after a new upload visitors may see the old pages for a while. Next improvement: own cache headers in `.htaccess`.

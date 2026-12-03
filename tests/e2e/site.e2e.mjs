@@ -11,6 +11,10 @@
 //                      PLAYWRIGHT_MODULE=/path/to/node_modules/playwright/index.mjs npm run test:e2e
 //                      Not set: the "playwright" package is imported normally (npm install --no-save playwright).
 //
+// Deployed copy on a free host (InfinityFree): the host answers a new visitor with a JavaScript check page that sets a
+// technical cookie (__test) and reloads. With BASE_URL set, every browser passes this check once and its cookies are
+// added to every test context; the tested pages themselves are unchanged.
+//
 // Nothing is ever sent to GitHub: every request to github.com is answered by a local stub, and window.open is
 // replaced by a recorder in the form tests.
 import { test, describe, before, after } from 'node:test';
@@ -50,6 +54,19 @@ for (const lang of LANGS) {
 
 let BASE = (process.env.BASE_URL || '').replace(/\/+$/, '');
 let server;
+const hostCookies = new WeakMap(); // browser -> cookies from the host's bot check (deployed BASE_URL only)
+
+/** Opens the deployed root once in this browser and returns the cookies the host's bot check set there. */
+async function passHostCheck(browser) {
+  const ctx = await browser.newContext();
+  try {
+    const page = await ctx.newPage();
+    await page.goto(`${BASE}/`);
+    await page.waitForFunction(() => !document.querySelector('script[src="/aes.js"]'), null, { timeout: 30_000 });
+    await page.waitForLoadState('load');
+    return await ctx.cookies(`${BASE}/`);
+  } finally { await ctx.close(); }
+}
 
 async function freePort() {
   return new Promise((resolve, reject) => {
@@ -140,6 +157,8 @@ async function openPage(browser, { width = 1280, height = 800, js = true, motion
     reducedMotion: motion,
     locale: 'en-US',
   });
+  const cookies = hostCookies.get(browser);
+  if (cookies?.length) await context.addCookies(cookies);
   const log = { console: [], pageErrors: [], failed: [], httpErrors: [], external: [], github: [], dialogs: [] };
   await context.route(/^https:\/\/github\.com\//, (route) => {
     log.github.push(route.request().url());
@@ -309,6 +328,11 @@ for (const B of BROWSERS) {
     before(async () => {
       browser = await launch(B);
       console.log(`# ${B.id}: ${B.name}, version ${browser.version()}${B.fallback ? ` (executable: ${B.fallback})` : ''}`);
+      if (process.env.BASE_URL) {
+        const cookies = await passHostCheck(browser);
+        hostCookies.set(browser, cookies);
+        console.log(`# ${B.id}: host cookies after the bot check: ${cookies.map((c) => c.name).join(', ') || 'none'}`);
+      }
     });
     after(async () => { await browser?.close(); });
 
@@ -971,8 +995,13 @@ for (const B of BROWSERS) {
           assert.deepEqual(log.failed, [], 'failed requests');
           assert.deepEqual(log.httpErrors, [], 'HTTP errors');
           assert.deepEqual(log.external, [], 'requests to other hosts');
-          assert.deepEqual(await context.cookies(), [], 'no cookies');
+          // The only cookies allowed are the host's own bot-check cookies added before the test (deployed run only,
+          // same name and value); the site itself must not set or change any cookie.
+          const host = hostCookies.get(browser) ?? [];
+          const isHost = (name, value) => host.some((h) => h.name === name && h.value === value);
+          assert.deepEqual((await context.cookies()).filter((c) => !isHost(c.name, c.value)), [], 'no cookies set by the site');
           const storage = await page.evaluate(() => ({ local: localStorage.length, session: sessionStorage.length, cookie: document.cookie }));
+          storage.cookie = storage.cookie.split('; ').filter((kv) => kv && !isHost(kv.split('=')[0], kv.slice(kv.indexOf('=') + 1))).join('; ');
           assert.deepEqual(storage, { local: 0, session: 0, cookie: '' });
         } finally { await context.close(); }
       }
