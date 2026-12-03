@@ -1,53 +1,64 @@
 flowchart LR
     subgraph Source["Repository (source)"]
-        KK["content/kk.json"]
-        RU["content/ru.json"]
-        EN["content/en.json"]
+        KK["src/content/kk.json"]
+        RU["src/content/ru.json"]
+        EN["src/content/en.json"]
         TPL["src/template.html"]
-        CSS["src/style.css"]
-        FJS["src/form.js"]
+        CSS["src/assets/css/main.css"]
+        SJS["src/assets/js/site.js"]
+        FJS["src/assets/js/request-form.js"]
     end
 
     subgraph Build["Build (Node.js, built-in modules)"]
-        BS["build.mjs<br/>key check + HTML escape + render"]
+        BS["scripts/build.mjs<br/>read sources, write dist/, copy assets"]
+        LIB["scripts/lib/render.mjs<br/>pure: key check, HTML escape, render,<br/>language switch, chooser, 404, .htaccess"]
     end
 
     subgraph Dist["dist/ (static output)"]
-        ROOT["index.html<br/>language chooser"]
+        ROOT["index.html<br/>language chooser (kk/ru/en, no redirect)"]
         PKK["kk/index.html"]
         PRU["ru/index.html"]
         PEN["en/index.html"]
-        ASSETS["assets/style.css, form.js"]
+        NF["404.html"]
+        HT[".htaccess"]
+        ASSETS["assets/css/main.css<br/>assets/js/site.js, request-form.js"]
     end
 
     subgraph Tests["Tests"]
-        UT["node --test<br/>keys, metadata, forbidden data"]
-        PW["Playwright + Chrome<br/>switching, mobile, form, a11y"]
+        UT["node --test (tests/*.test.mjs)<br/>render functions, build CLI, dist/ output"]
+        PW["Playwright + Chrome / Chromium (tests/e2e)<br/>chooser, switching, mobile, form, a11y"]
     end
 
     subgraph Page["Language page components"]
         SKIP["SkipLink"]
-        HDR["Header + LanguageSwitch"]
+        HDR["Header + LanguageSwitch + MenuButton"]
         NAV["SideNav / MobileMenu"]
-        SEC["Sections: about, education, courses,<br/>timeline, life, projects, plans"]
-        FORM["RequestForm + localized validation"]
-        FTR["Footer: GitHub + PrivacyStatement"]
+        SEC["Sections: about, education, timeline,<br/>courses, projects, life, contact"]
+        FORM["RequestForm (#request in contact)<br/>+ localized validation"]
+        FTR["Footer: PrivacyStatement + GitHub + back to top"]
     end
 
+    SERVE["scripts/serve.mjs<br/>local preview"]
     HOST["InfinityFree subdomain (HTTPS)"]
 
     KK --> BS
     RU --> BS
     EN --> BS
     TPL --> BS
-    CSS --> BS
-    FJS --> BS
+    BS -- "calls" --> LIB
+    CSS -- "copied" --> BS
+    SJS -- "copied" --> BS
+    FJS -- "copied" --> BS
     BS --> ROOT
     BS --> PKK
     BS --> PRU
     BS --> PEN
+    BS --> NF
+    BS --> HT
     BS --> ASSETS
+    UT -. checks .-> LIB
     UT -. checks .-> Dist
-    PW -. checks .-> Dist
+    PW -. checks .-> SERVE
+    SERVE -. serves .-> Dist
     Dist -- "FTP / File Manager" --> HOST
     PEN --> Page

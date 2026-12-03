@@ -2,22 +2,25 @@
 
 ## 1. Sitemap
 ```
-/                      language chooser (kk | ru | en)
+/                      language chooser (kk | ru | en), every text in all three languages, no automatic redirect
 ├── /kk/index.html     one long page in Kazakh
 ├── /ru/index.html     one long page in Russian
-└── /en/index.html     one long page in English
+├── /en/index.html     one long page in English
+└── /404.html          404 page, text in all three languages
 
-Sections inside every language page (same anchors in all languages):
-#about      $ whoami          intro: name, KBTU, Information Systems, freelance
-#education  $ cat education   KBTU, School No. 264 (Kyzylorda)
-#courses    $ ls courses      OOP, Computer Networks, Principles of Programming
-#timeline   $ git log         school -> Inofest 2nd place -> KBTU -> freelance -> Synyp.kz -> plans
-#life       $ cat hobbies     running, video games, coding; hiking, nature with family
-#projects   $ ls projects     Synyp.kz (text only)
-#plans      $ cat plans       master's abroad, career growth
-#request    $ ./request.sh    project-request form
-#contact    $ cat contact     GitHub link + privacy statement (footer)
+Sections inside every language page, in page order (same anchors in all languages; 7 nav links):
+#about      $ whoami              intro: name, KBTU, Information Systems, freelance
+#education  $ cat education.txt   KBTU, School No. 264 (Kyzylorda)
+#timeline   $ git log --reverse   school -> Inofest 2nd place -> KBTU -> freelance -> Synyp.kz -> plans (last item)
+#courses    $ ls courses/         OOP, Computer Networks, Principles of Programming
+#projects   $ ls projects/        Synyp.kz (text only), freelance work
+#life       $ cat hobbies.txt     running, video games, coding; hiking, nature with family
+#contact    $ cat contact.txt     GitHub link
+  #request  $ ./request.sh        project-request form (inside #contact, not a nav link)
+Footer: privacy statement, GitHub link, "back to top" (#top = <body>)
 ```
+Plans have no own section: they are the last timeline item ("next"). The `$ command` text comes from the `cmd.*`
+keys (same in all languages).
 Section headings look like shell commands, but the real heading text is localized and readable by screen readers
 (the `$ command` prefix is decorative, `aria-hidden="true"`).
 
@@ -29,15 +32,15 @@ Section headings look like shell commands, but the real heading text is localize
 | ~/yernur  [skip to content]                         [ KK | RU | EN ]       |  header (sticky)
 +------------------+-------------------------------------------------------+
 | NAV (sticky)     |  $ whoami                                             |
-| > about          |  # Shakhar Yernur                                     |
-|   education      |  KBTU · Information Systems · apps & websites on order |
-|   courses        |  [ request a project ]  [ GitHub ]                    |
-|   timeline       |-------------------------------------------------------|
-|   life           |  $ git log --reverse                                  |
-|   projects       |  o  School No. 264, Kyzylorda                         |
-|   plans          |  |                                                    |
-|   request        |  o  Inofest, 2nd place (with twin brother)            |
-|   contact        |  |                                                    |
+| ./about          |  # Shakhar Yernur                                     |
+| ./education      |  KBTU · Information Systems · apps & websites on order |
+| ./timeline       |  [ request a project ]  [ GitHub ]                    |
+| ./courses        |-------------------------------------------------------|
+| ./projects       |  $ git log --reverse                                  |
+| ./life           |  o  School No. 264, Kyzylorda                         |
+| ./contact        |  |                                                    |
+|                  |  o  Inofest, 2nd place (with twin brother)            |
+|                  |  |                                                    |
 |                  |  o  KBTU, Information Systems                         |
 |                  |  o  Freelance: mobile apps and websites               |
 |                  |  o  Synyp.kz                                          |
@@ -84,42 +87,55 @@ Section headings look like shell commands, but the real heading text is localize
 Static site generated at build time ("build-time i18n").
 
 ```
-content/kk.json ┐
-content/ru.json ├─> build.mjs (Node, built-in fs/path only) ─> dist/kk/index.html
-content/en.json ┘        │   uses src/template.html            dist/ru/index.html
-                         │   copies src/style.css, src/form.js  dist/en/index.html
-                         └─> checks: same keys in all languages  dist/index.html (chooser)
-                                                                 dist/assets/style.css, form.js
+src/content/kk.json ┐
+src/content/ru.json ├─> scripts/build.mjs ─────────────> dist/kk/index.html
+src/content/en.json ┤   reads files, writes dist/,       dist/ru/index.html
+src/template.html   ┘   copies assets                    dist/en/index.html
+                          │  calls                       dist/index.html   (language chooser)
+                          v                              dist/404.html
+                        scripts/lib/render.mjs           dist/.htaccess
+                        pure: key check, escaping,
+                        render, switch, chooser, 404
+src/assets/ (css/main.css, js/site.js, js/request-form.js) ──copied──> dist/assets/
 dist/ ──(FTP / File Manager)──> InfinityFree subdomain over HTTPS
 ```
-- **Build script** (`build.mjs`): reads the three content files, verifies that every key exists in all languages
-  (fails otherwise), escapes all text, fills the template, writes `dist/`.
-- **Template** (`src/template.html`): semantic layout with placeholders; one template for all languages, so the
-  structure is identical.
-- **CSS** (`src/style.css`): dark theme, CSS custom properties, mobile-first media queries.
-- **JS** (`src/form.js`, small, optional): mobile menu toggle, localized form validation messages (read from
-  `data-*` attributes written by the build), form result. The content is readable with JS off.
-- **Tests**: `node --test` for build output (keys, metadata, forbidden data); Playwright + local Chrome for
-  browser behaviour.
+- **Build script** (`scripts/build.mjs`): file-system work only. Reads `src/template.html` and the three content
+  files, calls the render functions, writes `dist/` (deleted and recreated each build) and copies `src/assets/`.
+  A missing content file, broken JSON or a missing/empty key stops the build with exit code 1 before `dist/` is
+  touched; an unreplaced `{{placeholder}}` in a rendered page also stops it with exit code 1.
+- **Render library** (`scripts/lib/render.mjs`): pure functions, no file access: `LANGUAGES`, `escapeHtml`,
+  `flattenKeys`, `lookup`, `checkKeys` (every key exists and is non-empty in all languages), `render`,
+  `alternateLinks`, `languageSwitch`, `languagePage`, `rootPage`, `notFoundPage` and the `HTACCESS` text.
+- **Template** (`src/template.html`): semantic layout with `{{key}}` (escaped content) and `{{@name}}`
+  (build-generated HTML) placeholders; one template for all languages, so the structure is identical.
+- **CSS** (`src/assets/css/main.css`): dark theme, CSS custom properties, mobile-first media queries.
+- **JS** (optional, the content is readable with JS off):
+  - `src/assets/js/site.js`: mobile menu toggle; the language switch keeps the current `#section`.
+  - `src/assets/js/request-form.js`: form validation with localized messages (read from `data-*` attributes
+    written by the build) and the pre-filled GitHub issue link.
+- **Local preview** (`scripts/serve.mjs`): small static server for `dist/` (not deployed).
+- **Tests**: `node --test` (`tests/*.test.mjs`) for the render functions, the build CLI and the built output;
+  Playwright with Google Chrome and Playwright's Chromium (`tests/e2e/site.e2e.mjs`) for browser behaviour.
 
 ## 4. Page / component structure
 ```
 <html lang="xx">
-  <head>  title, meta description, charset UTF-8, viewport, hreflang alternates
-  <body>
+  <head>  charset UTF-8, viewport, title, meta description, hreflang alternates, CSS, site.js, request-form.js
+  <body id="top">
     SkipLink
-    Header: Logo (~/yernur) · LanguageSwitch · MenuButton (mobile)
-    SideNav: links to section anchors
+    Header: Logo (~/yernur) · LanguageSwitch (KK | RU | EN) · MenuButton (shown with JS below 960 px)
+    SideNav (#site-nav): links to the 7 section anchors
     <main id="content">
-      Section about | education | courses | timeline (ordered list) | life | projects | plans
-      RequestForm: fields, ErrorMessage per field, StatusMessage (aria-live)
-    Footer: GitHub link · PrivacyStatement
+      Section about | education | timeline (ordered list) | courses | projects | life | contact
+        contact > RequestForm (#request): fallback notice, fields, ErrorMessage per field, warning,
+                                          StatusMessage (aria-live)
+    Footer: PrivacyStatement · built note · GitHub link · back to top
 ```
 
 ## 5. Navigation
 - Sticky side navigation on desktop, collapsible menu (button with `aria-expanded`) on mobile.
 - All navigation is in-page anchors, so every section is at most 2 actions away (open menu, tap link).
-- Current section can be highlighted (Could, Iteration 2); without JS the links still work.
+- Current section highlighting (Could, Iteration 2) is not implemented; without JS the links still work.
 
 ## 6. Language-switching mechanism
 - Each language is a separate pre-rendered folder: `/kk/`, `/ru/`, `/en/`.
@@ -129,14 +145,17 @@ dist/ ──(FTP / File Manager)──> InfinityFree subdomain over HTTPS
   (`/en/#projects` -> `/ru/#projects`). Anchors are identical in all languages. Without JS the switch still opens
   the top of the other language.
 - `<link rel="alternate" hreflang>` tags in each head; `<html lang>` set per folder (`kk`, `ru`, `en`).
-- Root `/` shows three language links (labels written in their own language).
+- Root `/` is a small language-chooser page, not a redirect: the heading, the "choose a language" line and one
+  short description per link are shown in all three languages (each with its own `lang`), and the three links
+  are labelled in their own language (Қазақша, Русский, English). Every language page keeps the header switch.
+- `/404.html` shows the 404 text in all three languages with a link to each language page.
 
 ## 7. Storage approach
-- No database, no server storage, no cookies.
+- No database, no server storage; the site itself sets no cookies (the free host may set a technical security cookie).
 - Content is stored in version-controlled JSON files (one per language) in the repository; GitHub is the backup.
 - Form input stays in the browser only and is not saved.
-- Optional (Could): `localStorage` remembers the last chosen language on the root page; wrapped in try/catch,
-  site works without it.
+- Optional (Could): `localStorage` remembers the last chosen language on the root page. Not implemented: the site
+  uses no storage.
 
 ## 8. Design decisions and trade-offs
 | # | Decision | Alternatives | Why | Trade-off |
@@ -150,11 +169,12 @@ dist/ ──(FTP / File Manager)──> InfinityFree subdomain over HTTPS
 ## 9. Reused components and licenses
 None. No third-party code, CSS framework, fonts, icons or images are reused in the website.
 Development-only tools (not shipped in `dist/`): Node.js (MIT) and Playwright (Apache-2.0) for tests; Google Chrome
-(installed locally) as test browser.
+(installed locally) and Playwright's bundled Chromium as test browsers.
 
-## 10. Open question
-- How should a valid project request reach the owner? Current plan: show the request text to copy and a link to
-  open a new issue on the public GitHub repository. Needs owner confirmation.
+## 10. Project-request delivery (implemented)
+- A valid project request reaches the owner as a GitHub issue: after validation the form opens a pre-filled public
+  issue at `https://github.com/yernur-sh/yernur-site/issues/new` in a new tab and shows a localized confirmation
+  with the same link. The site stores nothing; the text goes to GitHub only inside that link.
 
 ## Diagrams
 - `diagrams/sequence-language-and-request.mmd` — sequence diagram (language switch + project request).

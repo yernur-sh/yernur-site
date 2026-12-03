@@ -26,6 +26,8 @@
 
 html {
   scroll-behavior: smooth;
+  /* Anchors and keyboard focus stop below the sticky header (WCAG 2.2 SC 2.4.11 Focus Not Obscured). */
+  scroll-padding-top: calc(var(--header-h) + 1rem);
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
@@ -99,6 +101,11 @@ a:hover { color: var(--accent-strong); }
   text-decoration: none;
   margin-right: auto;
   white-space: nowrap;
+  /* Flex items default to min-width: auto, so a long menu label (kk "≡ Мәзір") pushed the header past 320 px.
+     Let the logo give up the space instead (its full name stays in a visually hidden span). */
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .logo .prompt { color: var(--muted); }
 
@@ -133,6 +140,10 @@ a:hover { color: var(--accent-strong); }
   padding: 0.4rem 0.75rem;
   min-height: 2.25rem;
   cursor: pointer;
+  /* Keep "≡ Мәзір" on one line at 320 px (O-05): a wrapped label made the header 64 px high while the open menu
+     sticks at top: var(--header-h) (56 px), so it slid 8 px under the header. The logo shrinks instead. */
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .menu-toggle::before { content: "≡ "; }
 .menu-toggle[aria-expanded="true"]::before { content: "× "; }
@@ -162,7 +173,7 @@ a:hover { color: var(--accent-strong); }
   color: var(--muted);
   text-decoration: none;
 }
-.site-nav a::before { content: "./"; color: var(--border); }
+.site-nav a::before { content: "./"; content: "./" / ""; color: var(--border); } /* decorative: empty alt text */
 .site-nav a:hover,
 .site-nav a:focus-visible { color: var(--accent); }
 
@@ -184,9 +195,8 @@ main { padding: 0 1rem 2rem; outline: none; }
 .section {
   padding: 2.5rem 0 1.5rem;
   border-bottom: 1px dashed var(--border);
-  scroll-margin-top: calc(var(--header-h) + 1rem);
 }
-.request { scroll-margin-top: calc(var(--header-h) + 1rem); margin-top: 2rem; }
+.request { margin-top: 2rem; }
 
 .cmd {
   font-family: var(--font-mono);
@@ -208,7 +218,8 @@ main { padding: 0 1rem 2rem; outline: none; }
   margin-left: 0.1em;
   vertical-align: -0.05em;
   background: var(--accent);
-  animation: blink 1.1s steps(1) infinite;
+  /* Blinks 4 times (about 4.4 s, under the 5 s of WCAG 2.2.2) and then stays visible. */
+  animation: blink 1.1s steps(1) 4;
 }
 @keyframes blink { 50% { opacity: 0; } }
 
@@ -328,9 +339,10 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offs
   font-size: 0.9rem;
   margin: 0.35rem 0 0;
 }
-.field-error::before, .status--error::before { content: "error: "; font-family: var(--font-mono); }
+/* Decorative English prefixes: shown, but with empty alt text so screen readers skip them (kk/ru pages). */
+.field-error::before, .status--error::before { content: "error: "; content: "error: " / ""; font-family: var(--font-mono); }
 .status--ok { color: var(--accent); }
-.status--ok::before { content: "ok: "; font-family: var(--font-mono); }
+.status--ok::before { content: "ok: "; content: "ok: " / ""; font-family: var(--font-mono); }
 .status p { margin: 0.5rem 0 0; }
 
 .warning {
@@ -358,8 +370,10 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offs
 
 /* Root chooser and 404 */
 .simple { max-width: 40rem; margin: 0 auto; padding: 3rem 1rem; }
+.choose { color: var(--muted); }
 .choices { list-style: none; display: grid; gap: 0.75rem; margin-top: 1.5rem; }
-.choices span { color: var(--muted); margin-left: 0.5rem; }
+.choices li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.75rem; }
+.choices span { color: var(--muted); }
 
 @media (min-width: 30rem) {
   .site-header { gap: 1rem; }

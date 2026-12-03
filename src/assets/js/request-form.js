@@ -1,6 +1,6 @@
 // Project-request form: progressive enhancement.
 // Validates in the browser, then opens a pre-filled public GitHub issue.
-// Nothing is stored and nothing is sent anywhere else.
+// Nothing is stored; the text goes only to GitHub, inside the issue link that opens.
 // Messages come from data-* attributes rendered per language by scripts/build.mjs.
 
 export const ISSUE_URL = 'https://github.com/yernur-sh/yernur-site/issues/new';
@@ -11,7 +11,10 @@ export const LIMITS = {
   descriptionMin: 20,
   descriptionMax: 1000,
   titleMax: 120,
-  urlMax: 6000,
+  // GitHub accepts about 8 KB of URL. Cyrillic takes 6 URL characters per letter (2 UTF-8 bytes, %XX each), and
+  // 8000 is enough for a 1000-character Cyrillic description with an 80-character Cyrillic name (U-13), so a valid
+  // kk/ru/en request is never shortened. Only text with many 3- or 4-byte characters (e.g. emoji) can still be cut.
+  urlMax: 8000,
 };
 
 /** Count user-perceived characters (so Kazakh/emoji are not counted twice). */
@@ -140,6 +143,9 @@ export function initRequestForm(form) {
 
   form.noValidate = true;
   if (submit) submit.disabled = false;
+  // The form works now, so the "needs JavaScript / open an issue directly" fallback is no longer needed.
+  const fallback = form.ownerDocument.getElementById('req-fallback');
+  if (fallback) fallback.hidden = true;
 
   const readValues = () => Object.fromEntries(fields.map((f) => [f, form.elements.namedItem(f)?.value ?? '']));
 

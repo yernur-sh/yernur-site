@@ -83,16 +83,13 @@
     "heading": "Completed courses",
     "intro": "Courses that taught me networking and code structure.",
     "oop": {
-      "title": "Object-Oriented Programming",
-      "text": "Taught me to give code a clear structure."
+      "title": "Object-Oriented Programming"
     },
     "networks": {
-      "title": "Computer Networks",
-      "text": "Taught me how computer networks work."
+      "title": "Computer Networks"
     },
     "principles": {
-      "title": "Principles of Programming",
-      "text": "Gave me the basics of well-structured code."
+      "title": "Principles of Programming"
     }
   },
   "projects": {
@@ -129,7 +126,7 @@
   },
   "request": {
     "heading": "Request a project",
-    "intro": "Need a website or a mobile app? Describe it in a few words. The form opens a pre-filled issue on GitHub; you check it and submit it there yourself.",
+    "intro": "Need a website or a mobile app? Describe it in a few words. The form opens a pre-filled issue on GitHub; you check it and submit it there yourself. Your text is passed to GitHub in the link that opens.",
     "publicWarning": "Your request becomes a public GitHub issue, so do not include personal data such as a phone number, e-mail or address.",
     "noscript": "The form needs JavaScript. You can also open a new GitHub issue directly:",
     "noscriptLink": "open an issue",
@@ -166,12 +163,13 @@
   },
   "footer": {
     "privacyLabel": "Privacy",
-    "privacy": "This site has no cookies, trackers or analytics, and nothing you type into the form is stored.",
+    "privacy": "This site itself sets no cookies and uses no trackers or analytics. The free hosting provider may set a technical security cookie. Nothing you type into the form is stored by this site.",
     "built": "Built by a small Node.js script. No frameworks, no external fonts.",
     "toTop": "Back to top"
   },
   "root": {
-    "choose": "Choose a language"
+    "choose": "Choose a language",
+    "lead": "The site in English"
   },
   "notFound": {
     "title": "404 — page not found",

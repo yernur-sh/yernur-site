@@ -1,0 +1,288 @@
+# T6. Testing
+
+Run 1: 2026-12-03, Node v25.1.0, macOS (arm64). The website code was **not** changed for this run; failures are
+recorded below as defects.
+
+| Suite | Command | Tests | Pass | Fail | Log |
+|---|---|---|---|---|---|
+| Unit (Node built-in runner) | `npm test` | 19 | 18 | 1 | `../evidence/test_unit_run1.log` |
+| Browser (Playwright, Google Chrome 158 + bundled Chromium 159) | `SHOT_DIR=../evidence/screenshots npm run test:e2e` | 38 (19 × 2 browsers) | 34 | 4 | `../evidence/test_e2e_run1.log` |
+| **Total** | | **57** | **52** | **5** | |
+
+Run 2: 2026-12-03, same machine, Node and browsers, after fixing D-01, D-02, D-03, O-02 and O-04 (section 4.1).
+No existing test was changed or removed; U-20 (O-04) and E-20 (O-02) were added.
+
+| Suite | Command | Tests | Pass | Fail | Log |
+|---|---|---|---|---|---|
+| Unit (Node built-in runner) | `npm test` | 20 | 20 | 0 | `../evidence/test_unit_run2.log` |
+| Browser (Playwright, Google Chrome 158 + bundled Chromium 159) | `SHOT_DIR=../evidence/screenshots npm run test:e2e` | 40 (20 × 2 browsers) | 40 | 0 | `../evidence/test_e2e_run2.log` |
+| **Total** | | **60** | **60** | **0** | |
+
+Screenshots (desktop 1280 px and mobile 375 px for kk / ru / en, plus the 404 page, per browser):
+`../evidence/screenshots/` (overwritten by run 2; run 1 shots are not kept there).
+
+Run 3: 2026-12-03, same machine, Node and browsers, after the maintainability refactor (`scripts/lib/render.mjs`
+split, section 4.2) and the fixes for O-01, O-03 and O-05. Changed tests: U-15 and E-01 (O-01, the root page is
+no longer a redirect, so the old redirect checks were replaced), E-19 (O-05 checks added to the shared
+`responsive()` helper, so E-05 runs them at 375/768 px too), E-06/E-13/E-16 (root page has no redirect any more;
+E-13 also audits `/`), and two test imports (`../scripts/lib/render.mjs`). No test was removed.
+
+| Suite | Command | Tests | Pass | Fail | Log |
+|---|---|---|---|---|---|
+| Unit (Node built-in runner) | `npm test` | 20 | 20 | 0 | `../evidence/test_unit_run3.log` |
+| Browser (Playwright, Google Chrome 158 + bundled Chromium 159) | `SHOT_DIR=../evidence/screenshots_run3 npm run test:e2e` | 40 (20 × 2 browsers) | 40 | 0 | `../evidence/test_e2e_run3.log` |
+| **Total** | | **60** | **60** | **0** | |
+
+Screenshots of run 3: `../evidence/screenshots_run3/` (per browser: kk/ru/en at 1280 and 375 px, kk/ru/en at
+320 px with the menu open, the root chooser at 1280 and 320 px, the 404 page at 375 px).
+
+Run 3 notes:
+- Two earlier full e2e attempts of run 3 are kept: `../evidence/test_e2e_run3_attempt1.log` (21 pass / 19 fail)
+  and `../evidence/test_e2e_run3_attempt2.log` (1 pass / 39 fail). In both, every failure is
+  `net::ERR_CONNECTION_REFUSED`: the local `scripts/serve.mjs` stopped mid-run (at a different test each time;
+  no error output from the server), and every later test could not connect. The site code was the same as in
+  the passing run; a Chromium-only run in between passed 20/20. Cause not found. After attempt 2 the e2e script
+  got a diagnostic line that logs an unexpected server stop with its exit code and signal; it did not fire in
+  the final run. Treat this as an open, unexplained test-environment flake (O-06).
+- `../evidence/test_e2e_run3_O-05_before_fix.log`: the extended E-19 run (Chrome only, E-01/E-05/E-19) against
+  the code before the O-05 CSS fix; it fails with the exact O-05 symptoms, so the new checks catch the defect.
+- `../evidence/dist_compare_run3.txt`: `dist/` built before and after the refactor (default and with
+  `SITE_URL`), SHA-256 of every file and `diff -r`: identical, 9 files each.
+
+Run 4: 2026-12-03, same machine, Node v25.1.0 and browsers, after the code review fixes (`docs/review.md`: R-01..R-12,
+the accepted part of R-13, R-14 and X-01; section 4.3). Playwright is now loaded from `PLAYWRIGHT_MODULE` (set to
+the same local Playwright 1.62.1 copy as before) or the `playwright` package; no local path is in the repository.
+
+| Suite | Command | Tests | Pass | Fail | Log |
+|---|---|---|---|---|---|
+| Unit (Node built-in runner) | `npm test` | 28 | 28 | 0 | `../evidence/test_unit_run4.log` |
+| Browser (Playwright, Google Chrome 158 + bundled Chromium 159) | `SHOT_DIR=../evidence/screenshots_run4 PLAYWRIGHT_MODULE=<local playwright/index.mjs> npm run test:e2e` | 42 (21 × 2 browsers) | 42 | 0 | `../evidence/test_e2e_run4.log` |
+| **Total** | | **70** | **70** | **0** | |
+
+Screenshots of run 4: `../evidence/screenshots_run4/` (same set as run 3, 12 per browser).
+
+Run 4 notes:
+- New tests: U-21..U-28 and E-21; extended: E-12 (R-05: focus not under the sticky header, Tab and Shift+Tab, at
+  1280 and 375 px). Changed: U-13 now asserts that a maximum-length (1000-character) Cyrillic description is NOT
+  truncated (the old version asserted the truncation that R-03 reported); its truncation checks moved to a
+  1000-emoji description, which still does not fit. U-14 builds with `SITE_URL` and also checks that the
+  hreflang URLs are absolute; `tests/dist.test.mjs` builds into temporary folders instead of `dist/` (R-10).
+  E-06 also counts the visited pages: a local build has no hreflang links any more (R-11), and those were the
+  only links to `/` from the language pages, so the "at least 7 URLs" check would otherwise drop to 6. No test or
+  check was removed or weakened.
+- The new browser checks were first run against the old CSS (copied into `dist/` by hand, Chromium only): E-12
+  reported `Shift+Tab input#req-name: top 42, bottom 89, header bottom 56` (the field under the header, R-05) and
+  E-21 reported `cursor blinks forever` (R-04). With the fixed CSS both pass. U-28 failed on the old
+  `tests/e2e/site.e2e.mjs` (absolute Playwright path with the user name, X-01) and passes after the fix.
+- During development, Chromium-only partial runs were made; one full Chromium run failed only E-06 (`checked 6
+  URLs`, see above) before E-06 was extended. These runs are not kept as evidence; the run 4 log is one complete
+  run of both browsers.
+- O-06 (server stopped mid-run) did not happen in run 4: the diagnostic line `# [serve] local server stopped
+  unexpectedly` is not in the log. This was only one full run, so O-06 stays open and unexplained.
+- R-02 and R-09 depend on the live host (cookie set by InfinityFree, headers really sent). They are not tested yet:
+  E-16 runs against the local server. To check after deployment: `BASE_URL=https://<subdomain> npm run test:e2e`
+  and the response headers of the deployed site.
+
+## 1. Strategy
+
+| Level | What | Where | Tools |
+|---|---|---|---|
+| Unit | Pure functions: `escapeHtml`, `lookup`, `render`, `checkKeys`, `flattenKeys`, `languageSwitch`, `alternateLinks` (`scripts/lib/render.mjs`); `validate`, `buildIssueUrl` (request-form.js) | `tests/build.test.mjs`, `tests/request-form.test.mjs` | `node:test`, `node:assert` |
+| Build | The real build CLI on a temporary copy of the project: missing key, empty value, missing file, broken JSON must fail with exit code 1 and a clear message | `tests/build.test.mjs` (U-07, U-08) | `node:child_process` |
+| Built output | Built HTML: lang, charset, titles, hreflang, root language chooser (no redirect), forbidden data, page weight, external links, CSP and security headers, CSS rules from the review | `tests/dist.test.mjs` (runs the build first, since run 4 into temporary folders) | `node:test` |
+| Browser (E2E) | Root chooser, navigation, language switch, metadata, UTF-8, responsive layout (incl. mobile header/menu geometry), links/assets, form, accessibility basics, contrast, 404, no-JS, console | `tests/e2e/site.e2e.mjs` | Playwright 1.62.1 with Google Chrome (`channel: "chrome"`) and Playwright's Chromium |
+
+Design decisions of the browser tests:
+- The script starts `scripts/serve.mjs` on a free port, or uses `BASE_URL` (e.g. the InfinityFree URL) so the
+  same tests can run against the deployed site later.
+- Every request to `github.com` is answered by a local stub, and in the form tests `window.open` is replaced
+  by a recorder, so no issue is ever opened on GitHub.
+- Expected texts are read from `src/content/{kk,ru,en}.json`, so the tests check real translations, not copies.
+- Contrast is computed in the page from `getComputedStyle` (WCAG 2.1 formula, backgrounds composited through
+  ancestors, opacity included). Pseudo-element text (`$ `, `error: `, `./`) is not covered. No axe-core is
+  installed (no-dependency rule), so AC-07 is checked by own structural checks (E-11) plus contrast (E-13).
+- Bundled Chromium: this Playwright build expects revision 1234, which is not downloaded on this machine; the
+  test falls back to the newest Chromium already installed by Playwright (`chromium_headless_shell-1255`,
+  Chromium 159). Nothing was downloaded. `CHROMIUM_PATH` overrides it.
+- Variables: `BASE_URL`, `SHOT_DIR` (default `tests/output/`, git-ignored since run 4), `BROWSERS=chrome,chromium`,
+  `PLAYWRIGHT_MODULE` (run 4: path of the Playwright module; when not set the `playwright` package is imported).
+- Run 4: accessible names and descriptions in E-21 are read from the browser's own accessibility tree (Chrome
+  DevTools Protocol `Accessibility.getPartialAXTree`), so CSS alternative text (`content: "./" / ""`) is covered.
+
+## 2. Test cases
+
+Unit (`npm test`):
+
+| ID | Name (covers) | Result (run 1 -> run 2) | Run 3 | Run 4 |
+|---|---|---|---|---|
+| U-01 | [NFR-05] escapeHtml escapes & < > " ' and keeps Cyrillic/Kazakh text unchanged | Pass | Pass | Pass |
+| U-02 | [FR-01, FR-02] language list (kk default, ru, en) and dotted-key lookup | Pass | Pass | Pass |
+| U-03 | [FR-01, NFR-05] render fills {{key}} escaped, {{@raw}} unescaped, throws on missing values | Pass | Pass | Pass |
+| U-04 | [AC-02] checkKeys passes for identical keys and lists missing, extra and empty keys per language | Pass | Pass | Pass |
+| U-05 | [AC-02, FR-01, AC-01] real content: same keys, every template key exists, texts are translated | Pass | Pass | Pass |
+| U-06 | [FR-02, FR-03, FR-01] languageSwitch and alternateLinks mark current language and hreflang | Pass | Pass | Pass |
+| U-07 | [AC-02] build CLI exits with code 1 and a clear message when a key is missing or empty | Pass | Pass | Pass |
+| U-08 | [AC-02, error handling] build fails clearly when a translation file is missing or not valid JSON | Pass | Pass | Pass |
+| U-09 | [FR-11, AC-08] validate: empty / whitespace-only form gives a "required" code for every field | Pass | Pass | Pass |
+| U-10 | [FR-11] validate: length limits at the boundaries, counted in characters (Kazakh letters, emoji) | Pass | Pass | Pass |
+| U-11 | [FR-01, FR-11, AC-08] every validation code has a localized kk/ru/en message that matches LIMITS | Pass | Pass | Pass |
+| U-12 | [FR-11, NFR-05, NFR-08] buildIssueUrl encodes Cyrillic and & # < > + % so values come back unchanged | Pass | Pass | Pass |
+| U-13 | [FR-11, R-03] buildIssueUrl never cuts a maximum-length (1000) Cyrillic description, title <= 120 chars, URL <= 8000 chars (run 1-3: "... URL <= 6000 chars for long Cyrillic text", which asserted the truncation) | Pass | Pass | Pass (changed in run 4) |
+| U-14 | [AC-01, FR-01, NFR-08] dist/xx/index.html: lang, UTF-8, localized title/description, hreflang | Pass | Pass | Pass (stricter: absolute hreflang) |
+| U-15 | [FR-03, AC-04, O-01] root dist/index.html is a language chooser in kk/ru/en with three labelled links and no redirect (run 1/2 name: "... sends visitors to /kk/ and offers three labelled language links") | Pass | Pass (changed in run 3) | Pass |
+| U-16 | [AC-11, NFR-04] built HTML has no e-mail, phone, prize amount, "lorem" or "TODO" | Pass | Pass | Pass |
+| U-17 | [NFR-06, NFR-05] each language page < 100 KB and loads nothing from other hosts | Pass | Pass | Pass |
+| U-18 | [AC-12, AC-13, NFR-05] Synyp.kz is plain text; external links have target=_blank rel="noopener noreferrer" | Pass | Pass | Pass |
+| U-19 | [NFR-03, AC-13] every new-tab link has the visually hidden "(opens in a new tab)" text | **Fail** (D-03) -> Pass | Pass | Pass |
+| U-20 | [AC-02, O-04] build CLI also runs when started through a symlinked path (new in run 2) | - -> Pass | Pass | Pass |
+| U-21 | [NFR-05, R-01] security headers in `.htaccess` and the same CSP (without frame-ancestors) as `<meta>` in every page; no inline script/style (new in run 4) | - | - | Pass |
+| U-22 | [FR-03, R-11] hreflang alternates only with `SITE_URL` (absolute); a local build has none (new in run 4) | - | - | Pass |
+| U-23 | [NFR-03, R-04, R-05, R-06] CSS: cursor blinks at most 5 s and ends visible; `scroll-padding-top` on `html`; `./`, `error: `, `ok: ` have empty alt text (new in run 4) | - | - | Pass |
+| U-24 | [NFR-03, R-07, R-08] logo has no aria-label and its name starts with the visible text; root h1 parts have their own `lang` (new in run 4) | - | - | Pass |
+| U-25 | [R-10] unit tests build into temporary folders and leave the real `dist/` untouched (new in run 4) | - | - | Pass |
+| U-26 | [R-11] `npm run build:deploy` fails without `SITE_URL` and writes absolute hreflang with it (new in run 4) | - | - | Pass |
+| U-27 | [AC-14, FR-06, FR-09, R-02, R-09, R-12] content: privacy statement, "text goes to GitHub in the link", course texts only the shared statement, kk course name, Synyp.kz f1 (new in run 4) | - | - | Pass |
+| U-28 | [NFR-05, X-01, R-13] no absolute local path or home folder in the repository; Playwright from `PLAYWRIGHT_MODULE` or `playwright`; `tests/output/` git-ignored (new in run 4) | - | - | Pass |
+
+All unit tests: Pass in run 3 and in run 4.
+
+Browser (`npm run test:e2e`). Each case runs in both browsers; the result column is Chrome / Chromium, run 1
+(E-01..E-17 passed in run 1 and run 2; E-18/E-19/E-20 show run 1 -> run 2). Run 3 and run 4 columns: Chrome /
+Chromium.
+
+| ID | Name (covers) | Chrome | Chromium | Run 3 | Run 4 |
+|---|---|---|---|---|---|
+| E-01 | [FR-03, AC-04, O-01] root "/" is a language chooser in kk/ru/en with three labelled links and no automatic redirect (1280 and 320 px; each link opens its language, header switch there) (run 1/2: "... and sends visitors to /kk/") | Pass | Pass | Pass / Pass (changed in run 3) | Pass / Pass |
+| E-02 | [FR-13, NFR-02] every section reachable from the nav (desktop 1 click, mobile 2 taps) | Pass | Pass | Pass / Pass | Pass / Pass |
+| E-03 | [FR-02, AC-03, AC-01] language switch on every page keeps the section in the other language | Pass | Pass | Pass / Pass | Pass / Pass |
+| E-04 | [AC-01, FR-01, NFR-08] html lang, title, description, all UI texts per language; UTF-8 Kazakh text | Pass | Pass | Pass / Pass | Pass / Pass |
+| E-05 | [NFR-01, AC-05] no horizontal scroll at 375/768/1280 px; menu opens with one tap; screenshots | Pass | Pass | Pass / Pass | Pass / Pass |
+| E-06 | [NFR-05, NFR-06] every internal link and asset returns 200; anchors exist; no other hosts | Pass | Pass | Pass / Pass | Pass / Pass (also counts visited pages) |
+| E-07 | [AC-13, NFR-05] external links https + target=_blank + rel noopener; GitHub opens in a new tab | Pass | Pass | Pass / Pass | Pass / Pass |
+| E-08 | [FR-11, AC-08, AC-01] empty submit: localized errors next to each field, nothing sent | Pass | Pass | Pass / Pass | Pass / Pass |
+| E-09 | [FR-11, AC-08] invalid values show the right localized messages; fixed fields clear | Pass | Pass | Pass / Pass | Pass / Pass |
+| E-10 | [FR-11, AC-09, NFR-05, NFR-08] valid submit: encoded issue URL (stubbed window.open), localized confirmation, no HTML injection | Pass | Pass | Pass / Pass | Pass / Pass |
+| E-11 | [NFR-03, AC-07] one h1, heading order, alt text, labels, landmarks, unique ids, accessible names | Pass | Pass | Pass / Pass | Pass / Pass |
+| E-12 | [AC-06, NFR-03, R-05] skip link first and working; visible focus on every focusable element; Esc closes menu (run 4: focused elements lie below the sticky header, Tab and Shift+Tab, 1280 and 375 px) | Pass | Pass | Pass / Pass | Pass / Pass (extended, R-05) |
+| E-13 | [NFR-03, AC-07] text contrast >= 4.5:1 (3:1 large), desktop + mobile, incl. error/success texts (run 3: also `/`) | Pass | Pass | Pass / Pass | Pass / Pass |
+| E-14 | [error handling, FR-01] unknown URLs / missing language -> localized 404 with styles and links | Pass | Pass | Pass / Pass | Pass / Pass |
+| E-15 | [error handling, FR-01, FR-02, NFR-02] no-JS (and failed scripts): content, nav, switch still work | Pass | Pass | Pass / Pass | Pass / Pass |
+| E-16 | [NFR-04, NFR-05] no console errors, page errors, failed requests, cookies or storage | Pass | Pass | Pass / Pass | Pass / Pass |
+| E-17 | [AC-10, AC-12, AC-14, FR-04..FR-10, FR-12] required content visible; Synyp.kz not a link; privacy note | Pass | Pass | Pass / Pass | Pass / Pass |
+| E-18 | [FR-13, NFR-02] footer "back to top" link returns to the top of the page | **Fail** (D-01) -> Pass | **Fail** (D-01) -> Pass | Pass / Pass | Pass / Pass |
+| E-19 | [NFR-01, O-05] range limits: no horizontal scroll at 320 px and 1920 px; at 320 px (and in E-05 at 375/768 px) the menu label stays on one line and the open menu, opened mid-page, starts at the header bottom (O-05 checks new in run 3) | **Fail** (D-02) -> Pass | **Fail** (D-02) -> Pass | Pass / Pass | Pass / Pass |
+| E-20 | [error handling, FR-11, O-02] request-form.js blocked (alone, or with site.js): form explained + direct issue link; scripts loaded: notice hidden, submit enabled (new in run 2) | - -> Pass | - -> Pass | Pass / Pass | Pass / Pass |
+| E-21 | [NFR-03, NFR-05, R-01, R-04, R-06, R-07, R-08] CSP meta active, no CSP violations, scripts and styles still run; cursor animation ends within 5 s and stays visible; nav link and error descriptions announced without `./` / `error:`; logo name starts with visible text; root h1 parts have `lang` (new in run 4) | - | - | - | Pass / Pass |
+
+## 3. Traceability (acceptance criteria -> tests -> result of run 1; run 2, run 3 and run 4: all Pass)
+
+| AC | Criterion (short) | Tests | Result |
+|---|---|---|---|
+| AC-01 | `/kk/` has `lang="kk"`; headings, nav, buttons, form messages in Kazakh | U-05, U-14, E-03, E-04, E-08 | Pass |
+| AC-02 | Missing translation key fails the build | U-04, U-05, U-07, U-08 | Pass |
+| AC-03 | `/en/#projects` + "RU" -> `/ru/#projects` | E-03 | Pass |
+| AC-04 | `/` shows three clearly labelled language links | U-15, E-01 | Pass (see O-01); run 3: really shown, no redirect (O-01 fixed) |
+| AC-05 | 375 px: no horizontal scroll, menu opens with one tap | E-05 | Pass (320 px fails, D-02) |
+| AC-06 | Tab: skip link first; visible focus on every interactive element | E-12 | Pass |
+| AC-07 | Automated accessibility check: no critical violations | E-11, E-13 | Pass (own checks, no axe-core; minor D-03) |
+| AC-08 | Empty submit: localized errors next to fields, nothing sent | U-09, U-11, E-08, E-09 | Pass |
+| AC-09 | Valid submit: localized confirmation of the next step | U-12, U-13, E-10 | Pass |
+| AC-10 | KBTU, IS, School No. 264, three courses, Inofest, hobbies, plans present | E-17 | Pass |
+| AC-11 | Built HTML has no phone, e-mail, prize amount, "lorem", "TODO" | U-16 | Pass |
+| AC-12 | Synyp.kz described and not a link | U-18, E-17 | Pass |
+| AC-13 | GitHub link -> `https://github.com/yernur-sh`, new tab, `rel="noopener noreferrer"` | U-18, E-07, U-19 | Pass for the GitHub link; U-19 fails on another link (D-03) |
+| AC-14 | Footer privacy statement (run 4 wording: the site itself sets no cookies, trackers or analytics; the free host may set a technical security cookie; form data not stored) | E-17, E-16, U-27 (run 4) | Pass |
+
+Other requirements: FR-01 (U-02..U-06, U-11, U-14, E-04), FR-02 (E-03, E-15), FR-03 (E-01, U-15), FR-04..FR-10,
+FR-12 (E-17), FR-11 (U-09..U-13, E-08..E-10, E-20), FR-13 (E-02 pass, E-18 fail -> pass), NFR-01 (E-05 pass,
+E-19 fail -> pass), NFR-02 (E-02), NFR-03 (E-11..E-13, U-19 fail -> pass), NFR-04 (U-16, E-16), NFR-05 (U-01,
+U-03, U-12, U-17, U-18, E-06, E-07, E-10), NFR-06 (U-17, E-06), NFR-08 (U-12, U-14, E-04). Run 2: AC-05, AC-07
+and AC-13 have no open defect left. Run 3: AC-04 (O-01) and NFR-01 at 320 px (O-05) have no open observation left.
+Run 4 (review findings): NFR-03 (now WCAG 2.2 AA) also U-23, U-24, E-12 (R-05), E-21; NFR-05 also U-21, U-28, E-21;
+FR-03 also U-22, U-26; FR-06/FR-09/AC-14 also U-27; FR-11 U-13 (no truncation, R-03).
+
+## 4. Defects (found in run 1)
+
+| ID | Severity | Status (run 2) | Test | Requirement | Defect and exact error |
+|---|---|---|---|---|---|
+| D-01 | Medium | Fixed, verified | E-18 (Chrome and Chromium, kk/ru/en, with and without reduced motion) | FR-13, NFR-02 | The footer link "Back to top" / "Наверх" / "Жоғарыға оралу" (`href="#top"`) does not scroll to the top. `#top` is the sticky `<header class="site-header" id="top">`, which is always in view, so the browser does not scroll. Error: `[en, motion=no-preference] "Back to top" (href="#top") did not scroll to the top: scrollY=2936 after 4 s` (kk: scrollY=3013, ru: scrollY=3035). |
+| D-02 | Low | Fixed, verified | E-19 (both browsers) | NFR-01 (320 px lower bound) | Kazakh page at 320 px scrolls horizontally: the header (logo + KK/RU/EN + "≡ Мәзір" button) is too wide. Error: `[kk 320px] horizontal scroll: scrollWidth 326 > viewport 320; overflowing: button.menu-toggle (right edge 326px)` and `[kk 320px] open menu causes horizontal scroll`. ru/en at 320 px and all languages at 375/768/1280/1920 px pass. |
+| D-03 | Low | Fixed, verified | U-19 | NFR-03, AGENTS.md convention for external links | The `<noscript>` link to `https://github.com/yernur-sh/yernur-site/issues/new` opens a new tab but has no visually hidden "(opens in a new tab)" text. Error: `[kk] links without the new-tab hint` actual `[ 'https://github.com/yernur-sh/yernur-site/issues/new ("issue ашу")' ]`. The test stops at the first language; the link comes from the shared template, so ru and en have the same problem. |
+
+### 4.1 Debugging: root cause and fix (run 2)
+
+Each fix is in shared code (template, CSS, JS, build script), so it applies to kk, ru and en at once. Each new
+test was first run against the unfixed code and failed (U-20: exit 0 with empty stdout; E-20: "no explanation
+shown next to the disabled form" for all 3 languages), then passed after the fix.
+
+| ID | Root cause (evidence) | Fix |
+|---|---|---|
+| D-01 | `#top` was the id of `<header class="site-header">`, which is `position: sticky; top: 0`. Following a fragment scrolls the target to the top of the viewport, but a stuck sticky header is already there (`getBoundingClientRect().top` = 0 at scrollY 2527), so the browser has nothing to scroll. | `src/template.html`: `id="top"` moved from the header to `<body>`. The body starts at document y = 0 and is not sticky, so `#top` scrolls to 0 (smooth or instant per `prefers-reduced-motion`). The anchor still has a target (E-06). Probe after fix: scrollY 2527 -> 0. |
+| D-02 | Header content box at 320 px is 288 px. Flex items default to `min-width: auto`, and `.logo` had `white-space: nowrap`, so nothing could shrink: logo 96 + gap 8 + switch 128 + gap 8 + menu button 69 = 309 px; the kk button ("≡ Мәзір") ends at 326 px. ru/en ("≡ Меню"/"≡ Menu", 61 px) ended at 317 px, only 3 px from failing too. | `src/assets/css/main.css`: `.logo { min-width: 0; overflow: hidden; text-overflow: ellipsis; }`. The logo now gives up the missing space (kk 72 px, ru/en 77 px at 320 px, shown as `> ~/ye…`); its full name stays in `aria-label`. At 375 px and wider nothing changes (logo 96 px). scrollWidth at 320 px: 320 in all languages. |
+| D-03 | The `<noscript>` link in the template was written without the `<span class="visually-hidden"> {{contact.newTab}}</span>` that the other three new-tab links have. | `src/template.html`: the span is added (the link is now the `#req-fallback` notice, see O-02). |
+| O-02 | The submit button is rendered `disabled` and only `initRequestForm()` in `request-form.js` enables it. The explanation and direct issue link were inside `<noscript>`, which is not rendered when JavaScript is on, so a failed or blocked script left a disabled button and no text. | `src/template.html`: `<noscript>` replaced by a normal `<p class="notice" id="req-fallback">` (same localized text and link). `request-form.js`: `initRequestForm()` sets `req-fallback.hidden = true` right after enabling the button. So the notice shows with JS off, when the script fails to load or throws before init, and is hidden once the form works. Test: E-20. |
+| O-04 | Node resolves symlinks in `import.meta.url` of the main module but not in `process.argv[1]`. Started as `node link/scripts/build.mjs`, argv gives `file:///.../link/...` and import.meta.url `file:///.../real/...`; the strings differ, `isMain` is false, nothing runs, exit 0. | `scripts/build.mjs`: `isMainModule()` compares `realpathSync(argv[1])` with `realpathSync(fileURLToPath(import.meta.url))` (false on any error). Test: U-20 builds through a symlink to a temp copy and checks `Build OK` and `dist/{kk,ru,en}/index.html`. |
+
+### 4.2 Run 3: refactor and observation fixes
+
+| ID | Root cause (evidence) | Change |
+|---|---|---|
+| Refactor | `scripts/build.mjs` mixed pure HTML rendering with file-system work, so the render code could only be imported together with the build CLI. | Pure functions moved unchanged to `scripts/lib/render.mjs` (`LANGUAGES`, `escapeHtml`, `flattenKeys`, `lookup`, `checkKeys`, `render`, `alternateLinks`, `languageSwitch`, plus `rootPage`, `notFoundPage`, `HTACCESS` and the new `languagePage` = render + placeholder check). `scripts/build.mjs` keeps only `readJson`, `build` (read, `rm`/`mkdir`, write, copy assets) and the CLI entry. Tests import from `../scripts/lib/render.mjs`; assertions unchanged. `dist/` before/after: byte-for-byte identical (`../evidence/dist_compare_run3.txt`). |
+| O-01 | `rootPage()` wrote `<meta http-equiv="refresh" content="0; url=kk/">`, so the chooser was never visible. | The refresh is removed; `/` is now a chooser page: names heading, "choose a language" in kk/ru/en (`root.choose`), three labelled links each with a one-line description in its own language (new key `root.lead` in all three content files), every text with its own `lang`. No script, no redirect. The header switch on `/kk/`, `/ru/`, `/en/` is unchanged. Tests: U-15, E-01 (checks the visitor stays on `/` after 1.5 s, all texts, 320 px no horizontal scroll, each link). |
+| O-05 | At 320 px `.menu-toggle` could wrap ("≡" / label), 47 px instead of 36 px, making the header 64 px; the open nav sticks at `top: var(--header-h)` = 56 px, so it slid 8 px under the header. Before the fix the extended E-19 reported exactly this for kk/ru/en (`../evidence/test_e2e_run3_O-05_before_fix.log`). | `src/assets/css/main.css`: `.menu-toggle { white-space: nowrap; flex-shrink: 0; }`; the logo (already `min-width: 0` with ellipsis, D-02) shrinks instead. At 320 px: button 36 px, header 56 px, open menu starts at 56 px in kk/ru/en. Test: `responsive()` now scrolls to mid-page, opens the menu and checks button height <= one line, nav top >= header bottom, and that the first menu link is not covered (E-19 at 320 px, E-05 at 375/768 px). |
+| O-03 | Docs described an older plan (`#plans`/`#request` as nav sections, `src/style.css`, `src/form.js`, `build.mjs` in the root, a redirecting root page). | `docs/design.md` (sitemap, wireframe nav, architecture, components, root page, open question), `docs/diagrams/components.mmd`, `docs/diagrams/sequence-language-and-request.mmd`, `docs/requirements.md`, `README.md` and `AGENTS.md` now describe the current files, the 7 nav sections in page order, the `scripts/lib` split and the root chooser. No new features were claimed; not-implemented "Could" items are marked as such. |
+
+### 4.3 Run 4: code review fixes (`docs/review.md`)
+
+| ID | Finding (decision) | Change |
+|---|---|---|
+| R-01 | No CSP or security headers (accepted) | `scripts/lib/render.mjs`: `CSP`, `CSP_HEADER`, `CSP_META`; `.htaccess` sets `Content-Security-Policy` (with `frame-ancestors 'none'`), `X-Content-Type-Options`, `Referrer-Policy`, `Strict-Transport-Security` inside `<IfModule mod_headers.c>`; every page (template via `{{@csp}}`, root page, 404) has the same CSP as `<meta>` without `frame-ancestors`. Tests: U-21, E-21. |
+| R-02 | "No cookies" may be false on the free host (corrected) | `footer.privacy` in kk/ru/en: the site itself sets no cookies and uses no trackers or analytics; the free hosting provider may set a technical security cookie; nothing typed into the form is stored by this site. Docs and README use the same wording. Tests: U-27, E-17 (new text in the footer). The deployed check is still open. |
+| R-03 | Long Cyrillic descriptions cut by about 20% (accepted, option a) | `request-form.js`: `LIMITS.urlMax` 6000 -> 8000. Longest valid kk/ru/en request with the real type labels: 7774 characters, so a 1000-character Cyrillic description arrives in full. Test: U-13 (changed). |
+| R-04 | Cursor blinks forever (accepted) | `main.css`: `animation: blink 1.1s steps(1) 4` (4.4 s, ends visible). Tests: U-23, E-21. |
+| R-05 | Focus can hide under the sticky header (accepted) | `main.css`: `html { scroll-padding-top: calc(var(--header-h) + 1rem); }`, per-section `scroll-margin-top` removed. NFR-03 now says WCAG 2.2 AA. Tests: U-23, E-12. |
+| R-06 | `./`, `error: `, `ok: ` read aloud (accepted) | `main.css`: `content: "./" / "";` etc. (a plain `content` line before it as fallback for old browsers). Tests: U-23, E-21. |
+| R-07 | Logo name does not contain its visible text (accepted) | `template.html`: `aria-label` removed; `~/yernur<span class="visually-hidden"> — {{header.homeLabel}}</span>`; the space moved into the hidden `&gt; ` prompt so the name starts exactly with `~/yernur`. Tests: U-24, E-21. |
+| R-08 | Root h1 mixes languages under `lang="kk"` (accepted) | `rootPage()`: h1 built from `<span lang="kk|ru|en">` parts. Tests: U-24, E-21 (U-15 unchanged). |
+| R-09 | Text is sent to GitHub in the link (accepted) | `request.intro` in kk/ru/en gets one sentence that the text is passed to GitHub in the link that opens; README, privacy-ethics.md and the `request-form.js` comment corrected. Test: U-27. |
+| R-10 | Unit tests overwrite `dist/` (accepted) | `build({ siteUrl, outDir })`; `tests/dist.test.mjs` builds into two temporary folders and removes them. Test: U-25. |
+| R-11 | Relative hreflang (corrected) | `pageAlternates()`: no alternates without `SITE_URL`, absolute ones with it; `npm run build:deploy` (`build.mjs --deploy`) fails without `SITE_URL`. Tests: U-14, U-22, U-26. |
+| R-12 | Content drifts (accepted; timeline order left for the owner) | kk course name "Бағдарламалау принциптері"; per-course texts (`courses.*.text`) removed in all languages and from the template, so only the owner's shared statement (`courses.intro`: the courses taught networking and code structure) remains; Synyp.kz f1 in kk/ru follows the source ("daily lessons and the teacher"). Timeline order not changed. Test: U-27. |
+| R-13 | Duplicates (partly rejected) | `.gitignore`: `tests/output/`. The GitHub URLs stay hard-coded in HTML and in the tests (rejected part, see `docs/review.md`). Test: U-28. |
+| R-14 | Stale docs (accepted) | `privacy-ethics.md` §2/§3, `requirements.md` (FR-06, FR-11, NFR-03..NFR-05, AC-09, AC-14), `design.md` §7/§10 describe the implemented GitHub-issue flow. The checkpoint change-log rows in `requirements.md` are still "(fill in)": only the owner knows those dates. |
+| X-01 | Absolute local path with the user name in the e2e test (fix) | `tests/e2e/site.e2e.mjs` imports `process.env.PLAYWRIGHT_MODULE` when set, otherwise `import('playwright')`; documented in README.md and AGENTS.md. Test: U-28 scans the repository for home-folder paths. |
+
+## 5. Observations (not counted as failures)
+
+Status after run 2: O-02 and O-04 fixed (section 4.1). O-01 and O-03 are open and need an owner decision; no
+code was changed for them.
+
+Status after run 3: O-01, O-03 and O-05 fixed and verified (section 4.2). O-06 (new, test environment) is open.
+All of O-01..O-05 are closed.
+
+Status after run 4: O-06 is still open. It did not happen in the one full e2e run of run 4 (no
+`# [serve] local server stopped unexpectedly` line in `../evidence/test_e2e_run4.log`), but one clean run neither
+explains nor rules out the earlier stops.
+
+- O-01 (AC-04): `dist/index.html` has `<meta http-equiv="refresh" content="0; url=kk/">`, so a visitor never
+  really sees the three-language chooser; they land on `/kk/`, where the header switch offers KK/RU/EN. E-01
+  checks both the chooser (with the refresh removed in the test only) and the redirect. Confirm this is intended.
+- O-02 (error handling): when JavaScript is on but `request-form.js` fails to load, the submit button stays
+  `disabled` and the `<noscript>` fallback link is not shown, so the visitor gets no explanation (logged as
+  `# observation` in E-15). The rest of the page stays readable.
+- O-03: `docs/design.md` sitemap lists `#plans` and `#request` as nav sections; the built nav has 7 links
+  (plans are inside the timeline, request inside contact). Docs and template should be aligned.
+- O-04 (build script): `build.mjs` runs only when `import.meta.url` equals `pathToFileURL(argv[1])`. When the
+  script is started through a symlinked path (e.g. macOS `/var/...` -> `/private/var/...`) it exits with code 0
+  and builds nothing. Found while writing U-07/U-08 (the test now uses the real path); `npm run build` from the
+  project folder is not affected.
+- O-05 (new, run 2, NFR-01): at 320 px the menu button label wraps to two lines ("≡" / "Мәзір", "Меню", "Menu";
+  button 47 px high), so the header is 64 px while `--header-h` is 3.5rem (56 px) and the open mobile menu is
+  stuck 8 px under the header. Present before the D-02 fix as well (same 47 px button in run 1 code); only below
+  ~330 px. Possible fix: `.menu-toggle { white-space: nowrap; flex-shrink: 0; }` (the logo would then shrink to
+  about `> ~/y…`). Not changed, to keep the D-02 fix minimal.
+- O-06 (new, run 3, test environment): in two full e2e attempts the local `scripts/serve.mjs` stopped mid-run
+  without any error output, so all later tests failed with `net::ERR_CONNECTION_REFUSED` (logs:
+  `../evidence/test_e2e_run3_attempt1.log`, `../evidence/test_e2e_run3_attempt2.log`). The following
+  Chromium-only run and two full runs passed (the last one is the run 3 log). Cause not found; the e2e script now
+  logs `# [serve] local server stopped unexpectedly: code=... signal=...` if it happens again.

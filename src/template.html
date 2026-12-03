@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+{{@csp}}
   <title>{{meta.title}}</title>
   <meta name="description" content="{{meta.description}}">
   <meta name="color-scheme" content="dark">
@@ -12,11 +13,11 @@
   <script src="../assets/js/site.js" defer></script>
   <script type="module" src="../assets/js/request-form.js"></script>
 </head>
-<body>
+<body id="top">
   <a class="skip-link" href="#content">{{skip}}</a>
 
-  <header class="site-header" id="top">
-    <a class="logo" href="#about" aria-label="{{header.homeLabel}}"><span class="prompt" aria-hidden="true">&gt;</span> {{header.logo}}</a>
+  <header class="site-header">
+    <a class="logo" href="#about"><span class="prompt" aria-hidden="true">&gt; </span>{{header.logo}}<span class="visually-hidden"> — {{header.homeLabel}}</span></a>
     <nav class="lang-switch" aria-label="{{header.langLabel}}">
 {{@langSwitch}}
     </nav>
@@ -108,15 +109,12 @@
         <ul class="cards cards--three">
           <li class="card">
             <h3>{{courses.oop.title}}</h3>
-            <p>{{courses.oop.text}}</p>
           </li>
           <li class="card">
             <h3>{{courses.networks.title}}</h3>
-            <p>{{courses.networks.text}}</p>
           </li>
           <li class="card">
             <h3>{{courses.principles.title}}</h3>
-            <p>{{courses.principles.text}}</p>
           </li>
         </ul>
       </section>
@@ -174,10 +172,9 @@
           <h3 id="request-title">{{request.heading}}</h3>
           <p>{{request.intro}}</p>
 
-          <noscript>
-            <p class="notice">{{request.noscript}}
-              <a href="https://github.com/yernur-sh/yernur-site/issues/new" target="_blank" rel="noopener noreferrer">{{request.noscriptLink}}</a></p>
-          </noscript>
+          <!-- Shown until request-form.js starts (so also when JS is off or the script fails to load). -->
+          <p class="notice" id="req-fallback">{{request.noscript}}
+            <a href="https://github.com/yernur-sh/yernur-site/issues/new" target="_blank" rel="noopener noreferrer">{{request.noscriptLink}}<span class="visually-hidden"> {{contact.newTab}}</span></a></p>
 
           <form class="request-form" id="request-form"
             data-msg-summary="{{request.errors.summary}}"

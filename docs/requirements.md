@@ -25,8 +25,10 @@ In scope:
 - Root `/` page that lets the visitor choose a language.
 - Language switch on every page, keeping the current section.
 - Dark "terminal / build log" theme, minimal, modern.
-- Small Node.js build script that renders the three languages from content files into static HTML in `dist/`.
-- Unit tests (Node built-in test runner) and browser tests (Playwright + local Chrome), at least 12 tests total.
+- Small Node.js build (`scripts/build.mjs` for file work, `scripts/lib/render.mjs` for pure rendering) that renders
+  the three languages from `src/content/{kk,ru,en}.json` and `src/template.html` into static HTML in `dist/`.
+- Unit tests (Node built-in test runner) and browser tests (Playwright + local Chrome and Playwright's Chromium),
+  at least 12 tests total.
 - Deployment to an InfinityFree free subdomain over HTTPS.
 
 ## 4. Constraints
@@ -64,12 +66,12 @@ In scope:
 | FR-03 | The root page `/` offers a clear choice of the three languages. |
 | FR-04 | The page shows an introduction: name, KBTU, major Information Systems, freelance work. |
 | FR-05 | The page shows education: KBTU (Information Systems) and School No. 264, Kyzylorda. |
-| FR-06 | The page lists completed courses (OOP, Computer Networks, Principles of Programming) with short accurate descriptions. |
+| FR-06 | The page lists completed courses (OOP, Computer Networks, Principles of Programming) with the owner's own description: together they taught networking and code structure (no per-course claims). |
 | FR-07 | The page shows a chronological timeline including the Inofest 2nd place (with twin brother), studies, freelance and Synyp.kz. |
 | FR-08 | The page shows hobbies (running, video games, coding) and outside study (hiking, nature with family). |
 | FR-09 | The page shows the Synyp.kz project with its features; the name is plain text, not a link. |
 | FR-10 | The page shows future plans (master's degree abroad, career growth). |
-| FR-11 | The page provides a project-request form (name, project type, short description) with client-side validation and localized error messages. |
+| FR-11 | The page provides a project-request form (name, project type, short description) with client-side validation and localized error messages. A valid request opens a pre-filled public GitHub issue (`https://github.com/yernur-sh/yernur-site/issues/new`) in a new tab; the visitor reviews and submits it on GitHub. A description of up to 1000 characters (also Cyrillic) is passed in full. |
 | FR-12 | The page provides a professional link to GitHub (`https://github.com/yernur-sh`) and a short privacy statement. |
 | FR-13 | A sticky in-page navigation lets the visitor jump to each section. |
 
@@ -78,9 +80,9 @@ In scope:
 |---|---|---|
 | NFR-01 | Responsiveness | Layout works without horizontal scroll from 320 px to 1920 px width; navigation collapses on mobile. |
 | NFR-02 | Usability | Any section is reachable in at most 2 actions (click/tap) from the top of the page; language switch visible in header. |
-| NFR-03 | Accessibility | Semantic HTML (header, nav, main, section, footer), one `h1`, labelled form fields, keyboard navigation with visible focus, skip link, text contrast at least 4.5:1 (WCAG 2.1 AA). |
-| NFR-04 | Privacy | No phone, address, e-mail, grades, IDs, photos, prize amount or third-party names (except twin) on the site; no cookies or trackers. |
-| NFR-05 | Security | Site served only over HTTPS; no secrets in the repository; form input never inserted as HTML; external links use `rel="noopener noreferrer"`. |
+| NFR-03 | Accessibility | Semantic HTML (header, nav, main, section, footer), one `h1`, labelled form fields, keyboard navigation with visible focus, skip link, text contrast at least 4.5:1, focused elements not hidden by the sticky header, no endless animation (WCAG 2.2 AA). |
+| NFR-04 | Privacy | No phone, address, e-mail, grades, IDs, photos, prize amount or third-party names (except twin) on the site; the site itself sets no cookies and uses no trackers or analytics (the free host may set its own technical security cookie). |
+| NFR-05 | Security | Site served only over HTTPS; security headers (Content-Security-Policy, X-Content-Type-Options, Referrer-Policy, HSTS) in `.htaccess` and the CSP also as `<meta>`; no secrets or absolute local paths in the repository; form input never inserted as HTML; external links use `rel="noopener noreferrer"`. |
 | NFR-06 | Performance | Each language page under 100 KB (HTML+CSS+JS, no images); no external requests for fonts or scripts. |
 | NFR-07 | Maintainability | Content lives in one file per language, separated from templates and CSS; one build command; tests run with one command; README and AGENTS.md describe it. |
 | NFR-08 | Compatibility / encoding | UTF-8 everywhere; Kazakh letters (ә, ғ, қ, ң, ө, ұ, ү, һ, і) render correctly in current Chrome, Firefox, Safari and mobile browsers. |
@@ -104,7 +106,7 @@ In scope:
 
 **US-05** As a potential client, I want to send a project request so that I can order an app or website without needing a phone number.
 - AC-08: Given the form is empty, When I press Submit, Then localized error messages appear next to the invalid fields and nothing is sent.
-- AC-09: Given all fields are valid, When I press Submit, Then I see a localized confirmation of the next step (see open question about delivery in `design.md`).
+- AC-09: Given all fields are valid, When I press Submit, Then a pre-filled public GitHub issue opens in a new tab and I see a localized confirmation with the same link, so I can review and submit the issue on GitHub.
 
 **US-06** As the teacher, I want to see truthful education, courses, achievements and plans so that I can grade the required content.
 - AC-10: Given I open any language page, When I read it, Then KBTU, Information Systems, School No. 264 (Kyzylorda), the three courses, Inofest 2nd place, hobbies and plans are present.
@@ -115,7 +117,7 @@ In scope:
 - AC-13: Given I click the GitHub link, When it opens, Then it goes to `https://github.com/yernur-sh` in a new tab with `rel="noopener noreferrer"`.
 
 **US-08** As a privacy-aware visitor, I want to know what data the site collects so that I can trust it.
-- AC-14: Given I open any language page, When I scroll to the footer, Then a short privacy statement says the site has no cookies, no trackers and does not store form data.
+- AC-14: Given I open any language page, When I scroll to the footer, Then a short privacy statement says the site itself sets no cookies and uses no trackers or analytics, the free host may set a technical security cookie, and the site does not store form data.
 
 ## 10. Prioritized backlog (MoSCoW) and iterations
 
@@ -123,7 +125,7 @@ In scope:
 | Item | Covers | Priority |
 |---|---|---|
 | Content files kk / ru / en from `context.md` | FR-01, FR-04..FR-10 | Must |
-| Node build script -> `dist/kk`, `dist/ru`, `dist/en`, root chooser | FR-01, FR-03, NFR-07 | Must |
+| Node build script -> `dist/kk`, `dist/ru`, `dist/en`, root chooser (no redirect) | FR-01, FR-03, NFR-07 | Must |
 | Semantic page template with sections + sticky nav | FR-13, NFR-03 | Must |
 | Header language switch keeping anchor | FR-02 | Must |
 | Dark terminal theme, responsive CSS | NFR-01 | Must |
@@ -141,8 +143,8 @@ In scope:
 | Translation review by myself, manual test with one other person | FR-01, T6 | Must |
 | Traceability table AC -> test -> result | T6 | Must |
 | Deployed-site checks (HTTPS, UTF-8, assets) | NFR-05, NFR-08 | Must |
-| Timeline reveal animation (respects `prefers-reduced-motion`) | UX | Could |
-| Remember chosen language on root page (localStorage) | UX | Could |
+| Timeline reveal animation (respects `prefers-reduced-motion`) — not implemented | UX | Could |
+| Remember chosen language on root page (localStorage) — not implemented | UX | Could |
 | Extra languages, blog, login | — | Won't |
 
 ### Change log after supervision checkpoints
