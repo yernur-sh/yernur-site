@@ -2,6 +2,8 @@
 // 1. Mobile menu toggle for the header page links (the links stay visible when JS is off).
 // 2. The language switch already opens the same page in the other language; this keeps a #fragment as well,
 //    e.g. /en/contact/#request -> /ru/contact/#request.
+// Loaded in the <head> without "defer" (iteration 4): the "js" class is set before the first paint, so the mobile
+// menu is collapsed in the very first frame and the header never jumps. Everything else waits for DOMContentLoaded.
 (function () {
   'use strict';
   var root = document.documentElement;

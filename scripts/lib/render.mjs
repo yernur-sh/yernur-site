@@ -25,6 +25,37 @@ export const PAGES = [
 ];
 
 /**
+ * Montserrat files preloaded by the pages of each language (iteration 4, font jump). Measured in Chrome: these are
+ * exactly the files a page of that language uses (the same on all six pages), so nothing is preloaded in vain and
+ * nothing the page draws has to wait for a late font request. Latin 400/600/700 is used everywhere; Russian pages also
+ * use cyrillic 400/600/700; Kazakh pages all nine files (ә ғ қ ң ө ү һ are in cyrillic-ext). English and Russian pages
+ * also use the 600 weight of cyrillic / cyrillic-ext for the language names "Қазақша" and "Русский" in the language
+ * switch (visually hidden, read by screen readers). tests/e2e (E-26) checks preload = used on every page.
+ */
+export const FONT_PRELOADS = {
+  en: ['latin-400', 'latin-600', 'latin-700', 'cyrillic-600', 'cyrillic-ext-600'],
+  ru: ['latin-400', 'latin-600', 'latin-700', 'cyrillic-400', 'cyrillic-600', 'cyrillic-700', 'cyrillic-ext-600'],
+  kk: ['latin-400', 'latin-600', 'latin-700', 'cyrillic-400', 'cyrillic-600', 'cyrillic-700', 'cyrillic-ext-400', 'cyrillic-ext-600', 'cyrillic-ext-700'],
+};
+/** Files used by the 404 page (English, Kazakh and Russian text in 400 and 700). */
+export const NOT_FOUND_FONTS = ['latin-400', 'latin-700', 'cyrillic-400', 'cyrillic-700', 'cyrillic-ext-400'];
+
+/** The font file name for a preload key such as "cyrillic-ext-600". */
+export const fontFile = (key) => `montserrat-${key}-normal.woff2`;
+
+/**
+ * <link rel="preload"> tags for font files. Fonts are always fetched in CORS mode, so the preload needs
+ * "crossorigin" (also for files of the same site), otherwise the browser downloads the file a second time.
+ * @param {string[]} keys e.g. FONT_PRELOADS.kk
+ * @param {string} base  path from the page to the site root ("../", "../../" or "/")
+ */
+export function fontPreloads(keys, base) {
+  return keys
+    .map((key) => `  <link rel="preload" href="${base}assets/fonts/${fontFile(key)}" as="font" type="font/woff2" crossorigin>`)
+    .join('\n');
+}
+
+/**
  * Content-Security-Policy. The site needs no inline script or style and loads only its own files (including the
  * self-hosted Montserrat font), so the policy is strict. CSP_META goes into every page as <meta http-equiv> (works
  * even if the host ignores .htaccess headers); frame-ancestors is not allowed in a <meta> policy, so it is only in
@@ -224,6 +255,7 @@ export function notFoundPage(contents) {
 ${CSP_META}
   <title>${escapeHtml(contents[DEFAULT_LANG].notFound.title)}</title>
   <meta name="color-scheme" content="light">
+${fontPreloads(NOT_FOUND_FONTS, '/')}
   <link rel="stylesheet" href="/assets/css/main.css">
 </head>
 <body class="page-simple">
@@ -307,6 +339,7 @@ export function languagePage(layout, body, strings, code, pageId = 'home', siteU
     root,
     page: pageId,
     alternates: pageAlternates(siteUrl, pageId),
+    fontPreloads: fontPreloads(FONT_PRELOADS[code] ?? FONT_PRELOADS[DEFAULT_LANG], root),
     langSwitch: languageSwitch(code, pageId, root),
     siteNav: siteNav(strings, code, pageId, root),
     ...pageLinks(code, pageId),

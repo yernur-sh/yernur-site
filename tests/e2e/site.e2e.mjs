@@ -24,6 +24,7 @@ import { spawn } from 'node:child_process';
 import { mkdir, readFile, access, readdir } from 'node:fs/promises';
 import os from 'node:os';
 import net from 'node:net';
+import { inflateSync } from 'node:zlib';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -210,6 +211,65 @@ async function waitInView(page, id) {
     return top >= headerBottom - 2 && top < window.innerHeight - 40;
   }, id, { timeout: 5000 });
 }
+
+/** In the page: resolves when every animation has finished, or 5 s after the start of the page load at the latest. */
+function settleAnimations() {
+  const left = Math.max(0, 5000 - performance.now());
+  return Promise.race([
+    Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))),
+    new Promise((resolve) => setTimeout(resolve, left)),
+  ]).then(() => true);
+}
+
+/**
+ * Minimal PNG decoder (8-bit RGB / RGBA, not interlaced: what Chrome's screenshots are) with node:zlib, so the
+ * contrast test can read real pixels without any dependency. Returns { width, height, channels, data }.
+ */
+function decodePng(buffer) {
+  assert.equal(buffer.subarray(1, 4).toString('latin1'), 'PNG', 'PNG signature');
+  let pos = 8;
+  let width; let height; let colorType; let bitDepth; let interlace;
+  const idat = [];
+  while (pos < buffer.length) {
+    const length = buffer.readUInt32BE(pos);
+    const type = buffer.subarray(pos + 4, pos + 8).toString('latin1');
+    const data = buffer.subarray(pos + 8, pos + 8 + length);
+    if (type === 'IHDR') {
+      width = data.readUInt32BE(0); height = data.readUInt32BE(4);
+      bitDepth = data[8]; colorType = data[9]; interlace = data[12];
+    } else if (type === 'IDAT') idat.push(data);
+    else if (type === 'IEND') break;
+    pos += 12 + length;
+  }
+  assert.ok(bitDepth === 8 && (colorType === 2 || colorType === 6) && interlace === 0, `unsupported PNG (depth ${bitDepth}, type ${colorType})`);
+  const channels = colorType === 6 ? 4 : 3;
+  const raw = inflateSync(Buffer.concat(idat));
+  const stride = width * channels;
+  const out = Buffer.alloc(stride * height);
+  for (let y = 0; y < height; y++) {
+    const filter = raw[y * (stride + 1)];
+    const line = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
+    for (let x = 0; x < stride; x++) {
+      const a = x >= channels ? out[y * stride + x - channels] : 0;
+      const b = y > 0 ? out[(y - 1) * stride + x] : 0;
+      const c = x >= channels && y > 0 ? out[(y - 1) * stride + x - channels] : 0;
+      let v = line[x];
+      if (filter === 1) v += a;
+      else if (filter === 2) v += b;
+      else if (filter === 3) v += (a + b) >> 1;
+      else if (filter === 4) { const p = a + b - c; const pa = Math.abs(p - a); const pb = Math.abs(p - b); const pc = Math.abs(p - c); v += pa <= pb && pa <= pc ? a : pb <= pc ? b : c; }
+      out[y * stride + x] = v & 255;
+    }
+  }
+  return { width, height, channels, data: out };
+}
+
+/** WCAG relative luminance and contrast ratio of { r, g, b } colours (0-255). */
+const relLum = ({ r, g, b }) => {
+  const ch = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  return 0.2126 * ch(r) + 0.7152 * ch(g) + 0.0722 * ch(b);
+};
+const ratioOf = (a, b) => { const [x, y] = [relLum(a), relLum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
 
 function decodeIssue(href) {
   const u = new URL(href);
@@ -1163,7 +1223,9 @@ for (const B of BROWSERS) {
             home: { 'FR-04 intro': [c.about.name, c.about.lead, c.about.freelance] },
             education: {
               'FR-05 education': [c.education.kbtu.title, c.education.kbtu.text, c.education.school.title],
-              'FR-06 courses': [c.courses.intro, c.courses.oop.title, c.courses.networks.title, c.courses.principles.title],
+              'FR-06 courses': [c.courses.intro, c.courses.oop.title, c.courses.networks.title, c.courses.principles.title,
+                c.courses.mathIntro, c.courses.calculus.title, c.courses.calculus.text, c.courses.discrete.title, c.courses.discrete.text,
+                c.courses.linear.title, c.courses.linear.text], // iteration 4: six courses
             },
             journey: {
               'FR-07 timeline': [c.timeline.school.title, c.timeline.inofest.title, c.timeline.inofest.text, c.timeline.kbtu.title, c.timeline.freelance.title, c.timeline.synyp.title],
@@ -1282,15 +1344,19 @@ for (const B of BROWSERS) {
             const fam = (sel) => { const el = document.querySelector(sel); return el ? getComputedStyle(el).fontFamily : null; };
             return {
               body: fam('body'), h1: fam('h1'), nav: fam('#site-nav a'), button: fam('.button, button'), input: fam('input'),
-              faces: [...document.fonts].map((f) => ({ family: f.family.replace(/"/g, ''), weight: f.weight, status: f.status, range: f.unicodeRange })),
+              // Iteration 4: the local, metric-matched "Montserrat Fallback" faces are declared too (checked in E-26).
+              faces: [...document.fonts].map((f) => ({ family: f.family.replace(/"/g, ''), weight: f.weight, status: f.status, range: f.unicodeRange }))
+                .filter((f) => f.family !== 'Montserrat Fallback'),
+              fallbackFaces: [...document.fonts].filter((f) => f.family.replace(/"/g, '') === 'Montserrat Fallback').length,
             };
           });
           for (const [where, family] of Object.entries(info)) {
-            if (where === 'faces' || family === null) continue;
+            if (where === 'faces' || where === 'fallbackFaces' || family === null) continue;
             assert.match(family, /^"?Montserrat"?,/, `[${p}] ${where} font-family is "${family}"`);
           }
           assert.equal(info.faces.length, 9, `[${p}] nine Montserrat faces declared`);
           assert.ok(info.faces.every((f) => f.family === 'Montserrat'), `[${p}] only Montserrat faces`);
+          assert.equal(info.fallbackFaces, 10, `[${p}] besides them only the ten local fallback faces (400: 4, 600: 3, 700: 3; checked in U-34)`);
           const loaded = info.faces.filter((f) => f.status === 'loaded');
           assert.ok(loaded.some((f) => f.weight === '700') && loaded.some((f) => f.weight === '400'), `[${p}] regular and bold loaded: ${JSON.stringify(loaded)}`);
           const used = await platformFonts('h1');
@@ -1327,11 +1393,14 @@ for (const B of BROWSERS) {
       } finally { await context.close(); }
     });
 
-    test(`E-23 [${B.id}] [NFR-10, NFR-03] light minimalist design on every page: light background, dark text, teal accent, no terminal elements (command lines, cursor, prompt, monospace, "./", "error:", "ok:"), no animation`, T, async () => {
+    test(`E-23 [${B.id}] [NFR-10, NFR-03] light design on every page: light background, dark text, teal accent, no terminal elements (command lines, cursor, prompt, monospace, "./", "error:", "ok:"), no animation still running after 5 s`, T, async () => {
       const { context, page } = await openPage(browser, { width: 1280, height: 800, stubOpen: true });
       try {
         for (const p of [...ALL_PAGES.map((x) => x.path), '/404.html']) {
           await page.goto(url(p));
+          // Iteration 4: wait until every animation has finished, but at most until 5 s after the start of the page
+          // load (WCAG 2.2.2 limit for automatic movement); anything still running then is reported below.
+          await page.evaluate(settleAnimations);
           if (/\/contact\/$/.test(p)) {
             await page.locator('#request-form button[type="submit"]').click(); // error texts
             await page.mouse.move(1, 1); // leave the button, so its hover colour (and transition) is over
@@ -1362,7 +1431,8 @@ for (const B of BROWSERS) {
               mono,
               pseudo,
               text: document.body.innerText,
-              animations: document.getAnimations().filter((a) => a instanceof CSSAnimation).map((a) => a.animationName),
+              // Iteration 4: one-time entrance animations are allowed (E-24); by now (>= 5 s) none may still run.
+              animations: document.getAnimations().filter((a) => a instanceof CSSAnimation && a.playState === 'running').map((a) => a.animationName),
               primary: document.querySelector('.button--primary') ? getComputedStyle(document.querySelector('.button--primary')).backgroundColor : null,
               current: document.querySelector('#site-nav a[aria-current="page"]') ? getComputedStyle(document.querySelector('#site-nav a[aria-current="page"]')).color : null,
             };
@@ -1375,11 +1445,321 @@ for (const B of BROWSERS) {
           assert.deepEqual(r.mono, [], `${p}: monospace text`);
           assert.deepEqual(r.pseudo, [], `${p}: terminal decorations drawn by CSS`);
           assert.doesNotMatch(r.text, /~\/yernur|\$ |whoami|git log|cat [a-z]+\.txt|\.\/request\.sh|^error:|^ok:/m, `${p}: terminal text`);
-          assert.deepEqual(r.animations, [], `${p}: no running animation (no blinking cursor)`);
+          assert.deepEqual(r.animations, [], `${p}: no animation still running after 5 s (no blinking cursor)`);
           if (r.primary) assert.equal(r.primary, ACCENT, `${p}: primary button uses the teal accent`);
           if (r.current) assert.equal(r.current, 'rgb(17, 94, 89)', `${p}: current page link in the darker teal`);
         }
         await page.screenshot({ path: path.join(SHOT_DIR, `${B.id}-light-design-404.png`), fullPage: true });
+      } finally { await context.close(); }
+    });
+
+    // ---------- iteration 4: animations, decorated background, font jump ----------
+
+    test(`E-24 [${B.id}] [NFR-03, NFR-10, WCAG 2.2.2] animations: each runs once, ends within 5 s of loading and changes only opacity/transform (no layout shift); hover effects are short; with prefers-reduced-motion every animation and transition is off`, T, async () => {
+      const LIST = [...ALL_PAGES.map((x) => x.path), '/404.html'];
+      const describeAnimations = () => document.getAnimations().map((a) => {
+        const t = a.effect.getComputedTiming();
+        const props = [...new Set(a.effect.getKeyframes().flatMap((k) => Object.keys(k)))]
+          .filter((k) => !['offset', 'computedOffset', 'easing', 'composite'].includes(k));
+        const target = a.effect.target;
+        return {
+          kind: a.constructor.name,
+          name: a.animationName || a.transitionProperty,
+          target: `${target?.tagName?.toLowerCase() ?? ''}.${target?.className ?? ''}${a.effect.pseudoElement ?? ''}`,
+          iterations: t.iterations,
+          duration: t.duration,
+          // End of the animation in ms after the start of the page load.
+          end: (a.startTime ?? document.timeline.currentTime) + t.endTime,
+          props,
+        };
+      });
+      for (const [width, height] of [[1280, 800], [375, 812]]) {
+        const { context, page, log } = await openPage(browser, { width, height });
+        try {
+          // Layout shifts (CLS entries) of every page load; animations with transform/opacity never create one.
+          await context.addInitScript(() => {
+            window.__shifts = [];
+            new PerformanceObserver((list) => {
+              for (const e of list.getEntries()) {
+                if (!e.hadRecentInput) window.__shifts.push({ value: e.value, sources: (e.sources || []).map((s) => (s.node ? `${s.node.nodeName}.${s.node.className || ''}` : '?')) });
+              }
+            }).observe({ type: 'layout-shift', buffered: true });
+          });
+          let count = 0;
+          let latest = 0;
+          for (const p of LIST) {
+            await page.goto(url(p));
+            const animations = (await page.evaluate(describeAnimations)).filter((a) => a.kind === 'CSSAnimation');
+            count += animations.length;
+            for (const a of animations) {
+              const where = `${p} ${width}px ${a.target} "${a.name}"`;
+              assert.equal(a.iterations, 1, `${where}: runs once (iterations ${a.iterations})`);
+              assert.ok(Number.isFinite(a.end) && a.end <= 5000, `${where}: ends ${Math.round(a.end)} ms after the page load started (limit 5000)`);
+              assert.ok(a.props.length > 0 && a.props.every((x) => x === 'opacity' || x === 'transform'), `${where}: animates ${a.props.join(', ')}`);
+              latest = Math.max(latest, a.end);
+            }
+            await page.evaluate(settleAnimations);
+            const running = await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').map((a) => a.animationName || a.transitionProperty));
+            assert.deepEqual(running, [], `${p} ${width}px: animations still running at 5 s`);
+            const shifts = await page.evaluate(() => window.__shifts);
+            const cls = shifts.reduce((n, s) => n + s.value, 0);
+            assert.ok(cls <= 0.01, `${p} ${width}px: layout shift ${cls.toFixed(4)} ${JSON.stringify(shifts)}`);
+          }
+          assert.ok(count >= LIST.length * 3, `entrance animations found: ${count}`);
+          console.log(`# E-24 ${B.id} ${width}px: ${count} one-time animations on ${LIST.length} pages, the last one ends ${Math.round(latest)} ms after the page load started`);
+
+          // Hover effects: short transitions; the card lifts, the header link gets its underline.
+          await page.goto(url('/en/'));
+          await page.evaluate(settleAnimations);
+          const card = page.locator('.cards--links .card').first();
+          await card.hover();
+          const transitions = (await page.evaluate(describeAnimations)).filter((a) => a.kind === 'CSSTransition');
+          assert.ok(transitions.length >= 1, 'hover starts a transition');
+          for (const t of transitions) assert.ok(t.duration <= 500 && /^(transform|opacity|box-shadow|border(-(top|right|bottom|left))?-color|background-color|color)$/.test(t.name), `transition ${JSON.stringify(t)}`);
+          await page.evaluate(settleAnimations);
+          assert.match(await card.evaluate((el) => getComputedStyle(el).transform), /^matrix\(1, 0, 0, 1, 0, -3\)$/, 'card lifts by 3 px on hover');
+          if (width >= 960) {
+            const link = page.locator('#site-nav a:not([aria-current])').first();
+            assert.equal(await link.evaluate((el) => getComputedStyle(el, '::after').transform), 'matrix(0, 0, 0, 1, 0, 0)', 'underline hidden before hover');
+            await link.hover();
+            await page.evaluate(settleAnimations);
+            assert.equal(await link.evaluate((el) => getComputedStyle(el, '::after').transform), 'matrix(1, 0, 0, 1, 0, 0)', 'underline drawn on hover');
+          }
+          assert.deepEqual(log.pageErrors, []);
+        } finally { await context.close(); }
+      }
+
+      // prefers-reduced-motion: reduce -> no animation, no transition, no hover movement, no smooth scrolling.
+      for (const [width, height] of [[1280, 800], [375, 812]]) {
+        const { context, page } = await openPage(browser, { width, height, motion: 'reduce' });
+        try {
+          for (const p of LIST) {
+            await page.goto(url(p));
+            const r = await page.evaluate(() => {
+              const moving = [];
+              for (const el of [document.documentElement, ...document.querySelectorAll('*')]) {
+                for (const pseudo of [null, '::before', '::after']) {
+                  const cs = getComputedStyle(el, pseudo);
+                  const durations = cs.transitionDuration.split(',').map((d) => parseFloat(d));
+                  if (cs.animationName !== 'none' || durations.some((d) => d > 0)) moving.push(`${el.tagName.toLowerCase()}.${el.className}${pseudo ?? ''}: animation ${cs.animationName}, transition ${cs.transitionDuration}`);
+                }
+              }
+              return { animations: document.getAnimations().length, moving: moving.slice(0, 5), scroll: getComputedStyle(document.documentElement).scrollBehavior };
+            });
+            assert.equal(r.animations, 0, `${p} ${width}px: no animation with reduced motion`);
+            assert.deepEqual(r.moving, [], `${p} ${width}px: animation or transition left on`);
+            assert.equal(r.scroll, 'auto', `${p} ${width}px: no smooth scrolling`);
+          }
+          await page.goto(url('/en/'));
+          const card = page.locator('.cards--links .card').first();
+          await card.hover();
+          assert.equal(await page.evaluate(() => document.getAnimations().length), 0, 'hover starts no transition');
+          assert.equal(await card.evaluate((el) => getComputedStyle(el).transform), 'none', 'the card does not move on hover');
+          const button = page.locator('.hero .button--primary');
+          await button.hover();
+          assert.equal(await button.evaluate((el) => getComputedStyle(el).transform), 'none', 'the button does not move on hover');
+          await page.goto(url('/en/journey/'));
+          const item = page.locator('.timeline__item').first();
+          await item.hover();
+          assert.equal(await item.evaluate((el) => getComputedStyle(el).transform), 'none', 'the timeline card does not move on hover');
+          assert.equal(await page.evaluate(() => document.getAnimations().length), 0);
+          await page.screenshot({ path: path.join(SHOT_DIR, `${B.id}-reduced-motion-journey-${width}.png`), fullPage: true });
+        } finally { await context.close(); }
+      }
+    });
+
+    test(`E-25 [${B.id}] [NFR-03, NFR-10, AC-07] contrast on the decorated background, measured on the real pixels: behind every line of text the worst pixel keeps >= 4.5:1 (3:1 large text) on every page at 1280 and 375 px`, T, async () => {
+      /** In the page: every visible text line with its colour, then the text is made transparent for the screenshot. */
+      const collectAndHide = () => {
+        const parse = (c) => { const p = c.match(/[\d.]+/g).map(Number); return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 }; };
+        const lines = [];
+        for (const el of document.body.querySelectorAll('*')) {
+          if (['SCRIPT', 'STYLE', 'NOSCRIPT', 'OPTION', 'SELECT'].includes(el.tagName)) continue;
+          const nodes = [...el.childNodes].filter((n) => n.nodeType === 3 && n.textContent.trim());
+          if (!nodes.length || !el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+          if (el.closest('.visually-hidden, .menu-toggle__label') && el.closest('.visually-hidden, .menu-toggle__label').getBoundingClientRect().width <= 1) continue;
+          const cs = getComputedStyle(el);
+          let opacity = 1;
+          for (let n = el; n; n = n.parentElement) opacity *= Number(getComputedStyle(n).opacity);
+          const size = parseFloat(cs.fontSize);
+          const large = size >= 24 || (size >= 18.66 && Number(cs.fontWeight) >= 700);
+          for (const node of nodes) {
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            for (const r of range.getClientRects()) {
+              if (r.width < 2 || r.height < 2) continue;
+              lines.push({ text: node.textContent.trim().slice(0, 40), cls: `${el.tagName.toLowerCase()}.${el.className}`, color: parse(cs.color), opacity, large, x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height });
+            }
+          }
+        }
+        const sheet = new CSSStyleSheet();
+        sheet.replaceSync('*, *::before, *::after { color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important; text-decoration-color: transparent !important; caret-color: transparent !important; }');
+        document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+        return lines;
+      };
+      let worst = { ratio: Infinity };
+      for (const [width, height] of [[1280, 800], [375, 812]]) {
+        const { context, page } = await openPage(browser, { width, height, motion: 'reduce', stubOpen: true });
+        try {
+          const targets = ['/index.html', ...ALL_PAGES.map((x) => x.path), '/404.html'];
+          for (const p of targets) {
+            if (p === '/index.html') await openRootFallback(page);
+            else {
+              await page.unrouteAll();
+              await page.goto(url(p));
+            }
+            if (/\/contact\/$/.test(p)) await page.locator('#request-form button[type="submit"]').click(); // error texts too
+            if (width < 960 && await page.locator('.menu-toggle').isVisible()) await page.locator('.menu-toggle').click(); // and the open menu
+            await page.evaluate(() => document.fonts.ready);
+            await page.evaluate(() => window.scrollTo(0, 0));
+            const lines = await page.evaluate(collectAndHide);
+            // The root fallback page is short (heading, two sentences, three links); every other page has more text.
+            const minLines = p === '/index.html' ? 5 : 10;
+            assert.ok(lines.length >= minLines, `${p}: ${lines.length} text lines found`);
+            const shot = decodePng(await page.screenshot({ fullPage: true }));
+            // The text really is invisible now: otherwise the "background" would contain the letters themselves.
+            const failures = [];
+            for (const line of lines) {
+              let lineWorst = Infinity;
+              const x0 = Math.max(0, Math.ceil(line.x) + 1); const x1 = Math.min(shot.width, Math.floor(line.x + line.w) - 1);
+              const y0 = Math.max(0, Math.ceil(line.y) + 1); const y1 = Math.min(shot.height, Math.floor(line.y + line.h) - 1);
+              let pixels = 0;
+              for (let y = y0; y < y1; y++) {
+                for (let x = x0; x < x1; x++) {
+                  const i = (y * shot.width + x) * shot.channels;
+                  const back = { r: shot.data[i], g: shot.data[i + 1], b: shot.data[i + 2] };
+                  const a = line.color.a * line.opacity;
+                  const fg = { r: line.color.r * a + back.r * (1 - a), g: line.color.g * a + back.g * (1 - a), b: line.color.b * a + back.b * (1 - a) };
+                  lineWorst = Math.min(lineWorst, ratioOf(fg, back));
+                  pixels++;
+                }
+              }
+              if (!pixels) continue;
+              const need = line.large ? 3 : 4.5;
+              if (lineWorst < worst.ratio) worst = { ratio: lineWorst, where: `${p} ${width}px ${line.cls} "${line.text}"` };
+              if (lineWorst < need) failures.push(`${line.cls} "${line.text}": ${lineWorst.toFixed(2)} < ${need}`);
+            }
+            assert.deepEqual(failures, [], `${p} at ${width}px: low contrast on the decorated background`);
+          }
+        } finally { await context.close(); }
+      }
+      console.log(`# E-25 ${B.id}: worst text contrast on the real background ${worst.ratio.toFixed(2)}:1 (${worst.where})`);
+      assert.ok(worst.ratio >= 4.5 || worst.ratio >= 3, 'worst case');
+    });
+
+    test(`E-26 [${B.id}] [NFR-09, NFR-06, font jump] every page preloads exactly the font files it uses (each downloaded once); while Montserrat loads, the metric-matched fallback keeps the h1 and the first paragraph within 3 px; a new page never shows another language first`, T, async () => {
+      const origin = new URL(BASE).origin;
+      const subsetOf = (range) => (/U\+0-FF\b/i.test(range) ? 'latin' : /U\+460-52F/i.test(range) ? 'cyrillic-ext' : 'cyrillic');
+      let largest = { jump: 0 };
+      for (const [width, height] of [[1280, 800], [375, 812]]) {
+        for (const { lang, id, path: p } of [...ALL_PAGES, { lang: 'en', id: '404', path: '/404.html' }]) {
+          const where = `${p} ${width}px`;
+          const { context, page, log } = await openPage(browser, { width, height, motion: 'reduce' });
+          try {
+            // Hold every font response until the fallback state has been measured.
+            let release;
+            const gate = new Promise((resolve) => { release = resolve; });
+            const fontRequests = [];
+            await page.route(/\/assets\/fonts\/[^/?]+\.woff2(\?.*)?$/, async (route) => {
+              fontRequests.push(route.request().url());
+              await gate;
+              await route.continue();
+            });
+            const cdp = await context.newCDPSession(page);
+            await cdp.send('DOM.enable');
+            await cdp.send('CSS.enable');
+            const drawnWith = async (selector) => {
+              const { root } = await cdp.send('DOM.getDocument', { depth: -1 });
+              const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector });
+              return (await cdp.send('CSS.getPlatformFontsForNode', { nodeId })).fonts.map((f) => f.familyName);
+            };
+            const measure = () => page.evaluate(() => {
+              const box = (el) => { const r = el.getBoundingClientRect(); return { top: r.top + scrollY, height: r.height }; };
+              return {
+                h1: box(document.querySelector('main h1')),
+                p: box(document.querySelector('main p')),
+                loaded: [...document.fonts].filter((f) => f.family.replace(/"/g, '') === 'Montserrat' && f.status === 'loaded').length,
+              };
+            });
+            await page.goto(url(p), { waitUntil: 'domcontentloaded' });
+            await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+            const before = await measure();
+            assert.equal(before.loaded, 0, `${where}: no Montserrat face may be loaded yet`);
+            const fallback = await drawnWith('main h1');
+            assert.ok(fallback.length > 0 && fallback.every((f) => /^Arial/.test(f)), `${where}: before the swap the h1 is drawn with the local fallback (${fallback})`);
+            release();
+            await page.waitForLoadState('load');
+            await page.evaluate(() => document.fonts.ready);
+            await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+            const after = await measure();
+            const used = await drawnWith('main h1');
+            assert.ok(used.every((f) => /Montserrat/.test(f)), `${where}: after the swap the h1 is drawn with Montserrat (${used})`);
+            for (const part of ['h1', 'p']) {
+              for (const k of ['top', 'height']) {
+                const jump = Math.abs(after[part][k] - before[part][k]);
+                if (jump > largest.jump) largest = { jump, where: `${where} ${part}.${k}` };
+                assert.ok(jump <= 3, `${where}: ${part} ${k} moves by ${jump.toFixed(1)} px when Montserrat replaces the fallback (${before[part][k].toFixed(1)} -> ${after[part][k].toFixed(1)})`);
+              }
+            }
+
+            // Preloads = the files the page really uses.
+            const info = await page.evaluate(() => ({
+              preloads: [...document.querySelectorAll('link[rel="preload"]')].map((l) => ({ href: l.href, as: l.getAttribute('as'), type: l.type, crossOrigin: l.crossOrigin })),
+              used: [...document.fonts].filter((f) => f.family.replace(/"/g, '') === 'Montserrat' && f.status === 'loaded').map((f) => ({ range: f.unicodeRange, weight: f.weight })),
+            }));
+            for (const l of info.preloads) assert.deepEqual([l.as, l.type, l.crossOrigin], ['font', 'font/woff2', 'anonymous'], `${where}: ${l.href}`);
+            const preloaded = info.preloads.map((l) => l.href.replace(/\?.*$/, '')).sort();
+            const usedFiles = info.used.map((f) => `${origin}/assets/fonts/montserrat-${subsetOf(f.range)}-${f.weight}-normal.woff2`).sort();
+            assert.deepEqual(preloaded, usedFiles, `${where}: preloaded font files = font files the page uses`);
+            if (id !== '404') {
+              assert.ok(preloaded.some((u) => /latin-400/.test(u)), `${where}: Latin preloaded`);
+              if (lang !== 'en') assert.ok(preloaded.some((u) => /cyrillic-400/.test(u)), `${where}: Cyrillic preloaded`);
+              if (lang === 'kk') assert.ok(preloaded.some((u) => /cyrillic-ext-400/.test(u)), `${where}: Cyrillic-ext preloaded`);
+            }
+            // Each file is downloaded once: the preload (crossorigin) is reused by @font-face, no second request.
+            assert.deepEqual([...fontRequests].sort(), preloaded, `${where}: font requests`);
+            assert.deepEqual(log.failed, [], `${where}: failed requests`);
+          } finally { await context.close(); }
+        }
+      }
+      console.log(`# E-26 ${B.id}: largest h1/paragraph movement at the font swap ${largest.jump.toFixed(1)} px (${largest.where})`);
+
+      // A page never shows another language first: the first state of every new document (DOMContentLoaded, before
+      // any script of the site) is already the target page in the target language, and no other page is opened on
+      // the way (language switch and header links, every page).
+      const { context, page, log } = await openPage(browser, { width: 1280, height: 800 });
+      try {
+        const firstStates = [];
+        await context.exposeBinding('__firstState', (_source, state) => { firstStates.push(state); });
+        await context.addInitScript(() => {
+          document.addEventListener('DOMContentLoaded', () => {
+            window.__firstState({ path: location.pathname, lang: document.documentElement.lang, h1: document.querySelector('h1')?.textContent.trim(), title: document.title });
+          }, { capture: true, once: true });
+        });
+        const navigations = [];
+        page.on('framenavigated', (frame) => { if (frame === page.mainFrame()) navigations.push(new URL(frame.url()).pathname); });
+        const next = { en: 'ru', ru: 'kk', kk: 'en' };
+        for (const { lang, id, slug, h1, path: p } of ALL_PAGES) {
+          await page.goto(url(p));
+          firstStates.length = 0;
+          navigations.length = 0;
+          const target = next[lang];
+          await page.locator(`.lang-switch a[hreflang="${target}"]`).click();
+          await page.waitForURL(url(`/${target}/${slug}`));
+          await page.waitForLoadState('load');
+          assert.deepEqual(navigations, [`/${target}/${slug}`], `[${p}] -> ${target}: only the target page is opened`);
+          assert.deepEqual(firstStates, [{ path: `/${target}/${slug}`, lang: target, h1: h1(content[target]), title: content[target].pages[id].title }], `[${p}] -> ${target}: first state`);
+          // Header link to the next page of the same language.
+          const following = PAGES[(PAGES.findIndex((x) => x.id === id) + 1) % PAGES.length];
+          firstStates.length = 0;
+          navigations.length = 0;
+          await page.locator(`#site-nav a[href$="${target}/${following.slug}"]`).click();
+          await page.waitForURL(url(`/${target}/${following.slug}`));
+          await page.waitForLoadState('load');
+          assert.deepEqual(navigations, [`/${target}/${following.slug}`], `[/${target}/${slug}] -> ${following.id}: only the target page is opened`);
+          assert.deepEqual(firstStates.map((s) => [s.lang, s.h1]), [[target, following.h1(content[target])]], `[/${target}/${slug}] -> ${following.id}: first state`);
+        }
+        assert.deepEqual(log.pageErrors, []);
       } finally { await context.close(); }
     });
   });

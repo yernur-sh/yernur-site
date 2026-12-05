@@ -78,6 +78,19 @@
     },
     "principles": {
       "title": "Principles of Programming"
+    },
+    "mathIntro": "Mathematics courses, and how each one helps me in programming.",
+    "calculus": {
+      "title": "Calculus",
+      "text": "Taught me to think about change and limits step by step; it helps me reason about how much work a program does as the data grows."
+    },
+    "discrete": {
+      "title": "Discrete Mathematics",
+      "text": "Logic, sets, graphs and counting: the base for conditions, loops, data structures and algorithms."
+    },
+    "linear": {
+      "title": "Linear Algebra",
+      "text": "Vectors and matrices; I use the same thinking for arrays, tables of data and screen coordinates."
     }
   },
   "timeline": {

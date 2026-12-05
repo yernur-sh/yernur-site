@@ -445,3 +445,84 @@ rgb(246, 247, 249), font Montserrat, HTML `Cache-Control: no-cache`.
 
 Final deployed result after iteration 3: every check passes in Chrome and Chromium except E-14, which fails only
 because of the host limitation H-01. Screenshots: `../evidence/screenshots_deployed_run3/`.
+
+## 10. Run 8 (iteration 4: style, courses, font jump)
+
+Owner feedback (2026-12-05): more style but light and calm (decorated background, gentle animations), three new
+completed courses (Calculus, Discrete Mathematics, Linear Algebra, owner statement of 5 December 2026), and a bug:
+on opening another page the text first appeared in another font and the layout jumped for 1-2 seconds.
+
+Results (2026-12-06, Node v25.1.0, Google Chrome 158 + Playwright Chromium 159, macOS arm64):
+
+| Suite | Command | Tests | Pass | Fail | Log |
+|---|---|---|---|---|---|
+| Unit | `npm test` | 37 | 37 | 0 | `../evidence/test_unit_run8.log` |
+| Browser | `SHOT_DIR=../evidence/screenshots_run8 npm run test:e2e` | 52 (26 × 2 browsers) | 52 | 0 | `../evidence/test_e2e_run8.log` |
+| **Total** | | **89** | **89** | **0** | |
+
+Measured in the final run: 159 one-time animations on 19 pages, the last one ends at most 1720 ms after the page
+load started (limit 5000 ms), layout shift <= 0.01 on every page at 1280 and 375 px; worst text contrast on the real
+decorated background 5.47:1 (white on the teal button of `/index.html`); h1 and first paragraph move 0.0 px at the
+font swap on every page at 1280 and 375 px (the log prints "(undefined)" as the location because no page moved at
+all). Screenshots: `../evidence/screenshots_run8/` (94 files, including the reduced-motion Journey page).
+
+Earlier attempt (kept): `../evidence/test_e2e_run8_attempt1.log`, 46/52, 3 failures per browser:
+1. **E-26** `/kk/ 375px: p height moves by 30.4 px` (one extra line after the swap). Cause in the code: the first
+   fallback faces used one average `size-adjust` per weight, but Montserrat is about 10 % wider than Arial for the
+   Kazakh letters and about 6 % narrower for the space, so some paragraphs broke into another number of lines. Fix
+   (CSS): own fallback faces (by `unicode-range`) for the Kazakh letters and the space in every weight and, in 400,
+   for basic Cyrillic, with widths measured over all site texts and tuned in Chrome so that the paragraphs of all
+   18 pages keep their line breaks at 320-1280 px (`docs/design.md` D-12).
+2. **E-24** `/kk/education/ 375px: layout shift 0.1080` (source `MAIN.container`, the same value on several pages).
+   Two causes in the code: the font swap above, and `site.js` loaded with `defer`, so a first frame could show the
+   mobile page links expanded before the script collapsed them (and the menu button appeared later and pushed the
+   language switch). Fix: `site.js` runs in the `<head>` without `defer` (it only adds the `js` class there, the
+   rest waits for DOMContentLoaded), and `.js .menu-toggle[hidden]` already reserves the button's place.
+3. **E-25** `/index.html: 7 text lines found` — an error in the new check, not in the site: it required at least 10
+   text lines on every page, but the root fallback page has only a heading, two sentences and three links. The
+   check now requires 5 lines there (10 on all other pages); the contrast measurement itself is unchanged.
+
+Not a failure, checked on purpose: a page never shows another language first. Every page is complete HTML in its
+own language, the header links and the language switch open the target page directly, nothing is translated at
+runtime; E-26 records the first state (DOMContentLoaded) of every new document after each language switch and
+header link and finds only the target page in the target language.
+
+### 10.1 Code changes covered
+`src/assets/css/main.css` (aurora background, rings, frosted cards / header / footer, decorated timeline, math course
+cards, animated header underline, hover lift, one-time entrance animations, reduced-motion and forced-colours rules,
+ten metric-matched `"Montserrat Fallback"` faces, `--muted` darkened to `#4b5866`, links in `--accent-strong`),
+`scripts/lib/render.mjs` (`FONT_PRELOADS`, `NOT_FOUND_FONTS`, `fontFile`, `fontPreloads`; preloads in every language
+page and the 404 page), `src/template.html` (`{{@fontPreloads}}`, `site.js` without `defer`), `src/assets/js/site.js`
+(comment), `src/pages/education.html` (three course cards), `src/pages/journey.html` (`section--timeline`),
+`src/content/{kk,ru,en}.json` (`courses.mathIntro`, `courses.calculus|discrete|linear.title|text`).
+
+### 10.2 Tests changed (requirement changed; nothing else removed or weakened)
+| ID | Change | Why |
+|---|---|---|
+| U-23 | "no `@keyframes` / animation at all" -> no blinking-cursor keyframes (`blink`, `cursor`, `caret`, `steps()`), no `animation-iteration-count` or `alternate`; `infinite` still forbidden, `.cursor` still forbidden | animations are allowed again (NFR-10 changed); the full animation rules moved to U-35 / E-24 |
+| U-27 | course rule: the three old courses still only have the shared intro (unchanged); new: exactly the six course keys, the three new courses with the owner's meaning in each language, one sentence, no numbers, short | FR-06 changed |
+| U-30 | the nine-face check now filters the family "Montserrat" (the fallback faces are checked in U-34) | new fallback faces in the same CSS |
+| E-17 | the Education page must also show the math intro and the three new courses with their sentences | FR-06 / AC-10 changed |
+| E-22 | the face list ignores the ten local "Montserrat Fallback" faces and checks that there are exactly ten of them | new fallback faces |
+| E-23 | "no running animation" -> waits until every animation has finished (at most 5 s after the start of the load), then nothing may still run | one-time animations are allowed; WCAG 2.2.2 limit |
+
+### 10.3 New tests
+| ID | Covers | What it checks |
+|---|---|---|
+| U-34 | NFR-09, NFR-06 | every built page preloads exactly `FONT_PRELOADS[lang]` (404: `NOT_FOUND_FONTS`, root fallback page: none) as `<link rel="preload" as="font" type="font/woff2" crossorigin>` before the CSS; each href exists in `assets/fonts/` and is a URL the `@font-face` rules use; Latin on all pages, Cyrillic on kk/ru, Cyrillic-ext on kk; fallback faces: local Arial only, no `url()`, Montserrat's ascent / descent / line gap after `size-adjust`, Kazakh letters wider and space narrower than the base face, base face first; `--font` has the fallback right after Montserrat |
+| U-35 | NFR-03, NFR-10, WCAG 2.2.2 | CSS: no `infinite` / `alternate` / iteration count; every `@keyframes` animates only `opacity` / `transform`; every animation uses a declared keyframe, runs once, duration + delay <= 2 s, no `forwards` / `both`; transitions only on transform / opacity / shadow / colours, <= 0.5 s; reduced-motion block switches every animation and transition off for `*`, `::before`, `::after`, no smooth scrolling, no hover lift |
+| U-36 | NFR-03, NFR-10 | computed contrast of `--text`, `--muted`, `--accent-strong` on the page colour under every decoration tint and every pair of overlapping tints at full strength, with and without a frosted card or the header: all >= 4.5:1, every background stays light; the decoration layers use only the tint tokens |
+| U-37 | FR-06, AC-10, FR-01 | built Education page of every language: six course headings in order, each new course with its sentence under its title, both intros; the course texts appear on no other page |
+| E-24 | NFR-03, NFR-10, NFR-06, WCAG 2.2.2 | on all 18 pages + 404 at 1280 and 375 px: every CSS animation runs once, ends <= 5000 ms after the load started and changes only opacity / transform; nothing runs after that; layout shift (CLS) <= 0.01; hover transitions <= 0.5 s on allowed properties, card lifts 3 px, header underline grows; with `prefers-reduced-motion: reduce` no element or pseudo-element has an animation or transition, `document.getAnimations()` is empty, hover moves nothing, no smooth scrolling |
+| E-25 | NFR-03, NFR-10, AC-07 | real pixels: every visible text line of `/index.html`, the 18 pages and the 404 (contact with error texts, open mobile menu) at 1280 and 375 px; the text is made transparent, a full-page screenshot is decoded (small PNG decoder with `node:zlib`) and the worst background pixel behind each line must keep >= 4.5:1 (3:1 large text) |
+| E-26 | NFR-09, NFR-06, font jump | font responses are held back: before the swap the h1 is drawn with the local fallback (Arial), after the swap with Montserrat, and the h1 and first paragraph boxes move <= 3 px (top and height) on every page at 1280 and 375 px; preload links = font files the page really uses, each font downloaded once, no failed request; after every language switch and header link the first state of the new document is already the target page in the target language and no other page is opened on the way |
+
+### 10.4 Traceability of changed / new requirements (run 8, all Pass)
+| Requirement | Tests |
+|---|---|
+| FR-06 / AC-10 (six courses, owner's sentences, kk/ru/en) | U-27, U-37, E-17, U-05 (same keys) |
+| NFR-03 (contrast on the decorated background, no motion > 5 s, reduced motion) | U-35, U-36, E-24, E-25, E-13, E-23 |
+| NFR-06 (no layout shift from animations or the font swap) | E-24, E-26 |
+| NFR-09 (preloads = fonts used, metric-matched fallback, no other language first) | U-34, E-22, E-26 |
+| NFR-10 (light decorated style, gentle animations, no terminal look) | U-23, U-31, U-35, U-36, E-23, E-24 |
+| R-01 (documents describe only this site) | review of `AGENTS.md`, `README.md`, `docs/context.md`, `docs/design.md`, `docs/requirements.md` |

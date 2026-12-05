@@ -308,7 +308,7 @@ test('U-26 [R-11] "npm run build:deploy" (build.mjs --deploy) fails without SITE
   }
 });
 
-test('U-27 [AC-14, FR-06, FR-09, R-02, R-09, R-12] content says only what is true: privacy, GitHub link, courses, Synyp.kz', async () => {
+test('U-27 [AC-14, FR-06, FR-09, R-02, R-09, R-12] content says only what is true: privacy, GitHub link, courses (iteration 4: six), Synyp.kz', async () => {
   const contents = await loadContents();
   const template = Object.values(await readTemplates()).join('\n');
   // R-02: the site itself sets no cookies / trackers; the free host may set a technical security cookie; the form
@@ -325,7 +325,8 @@ test('U-27 [AC-14, FR-06, FR-09, R-02, R-09, R-12] content says only what is tru
   // R-09: the form intro says the text goes to GitHub inside the link.
   const linkSentence = { kk: /GitHub-қа ашылатын сілтеменің ішінде беріледі/, ru: /передаётся в GitHub прямо в ссылке/, en: /passed to GitHub in the link that opens/ };
   for (const lang of LANGS) assert.match(contents[lang].request.intro, linkSentence[lang], `[${lang}] request.intro`);
-  // R-12: course names follow the owner; course texts are only the shared statement (courses.intro).
+  // R-12: course names follow the owner; the texts of OOP, Computer Networks and Principles of Programming are only
+  // the shared statement (courses.intro).
   assert.equal(contents.kk.courses.principles.title, 'Бағдарламалау принциптері');
   assert.equal(contents.ru.courses.principles.title, 'Принципы программирования');
   assert.equal(contents.en.courses.principles.title, 'Principles of Programming');
@@ -337,6 +338,50 @@ test('U-27 [AC-14, FR-06, FR-09, R-02, R-09, R-12] content says only what is tru
     }
   }
   assert.doesNotMatch(template, /courses\.(oop|networks|principles)\.text/);
+  // Iteration 4 (owner statement, 5 December 2026, docs/context.md): exactly six completed courses. Calculus, Discrete
+  // Mathematics and Linear Algebra each have one sentence with the owner's meaning and nothing else.
+  for (const lang of LANGS) {
+    assert.deepEqual(Object.keys(contents[lang].courses),
+      ['heading', 'intro', 'oop', 'networks', 'principles', 'mathIntro', 'calculus', 'discrete', 'linear'], `[${lang}] course list`);
+    for (const course of ['calculus', 'discrete', 'linear']) {
+      assert.deepEqual(Object.keys(contents[lang].courses[course]), ['title', 'text'], `[${lang}] courses.${course}`);
+    }
+  }
+  const owner = {
+    en: {
+      titles: ['Calculus', 'Discrete Mathematics', 'Linear Algebra'],
+      calculus: [/change and limits/, /step by step/, /how much work a program does/, /data grows/],
+      discrete: [/Logic/, /sets/, /graphs/, /counting/, /conditions/, /loops/, /data structures/, /algorithms/],
+      linear: [/Vectors and matrices/, /arrays/, /tables of data/, /screen coordinates/],
+    },
+    ru: {
+      titles: ['Математический анализ', 'Дискретная математика', 'Линейная алгебра'],
+      calculus: [/изменениях и пределах/, /шаг за шагом/, /сколько работы выполняет программа/, /данных становится больше/],
+      discrete: [/Логика/, /множества/, /графы/, /комбинаторика/, /условий/, /циклов/, /структур данных/, /алгоритмов/],
+      linear: [/Векторы и матрицы/, /массивами/, /таблицами данных/, /координатами на экране/],
+    },
+    kk: {
+      titles: ['Математикалық талдау', 'Дискретті математика', 'Сызықтық алгебра'],
+      calculus: [/Өзгеріс пен шектер/, /қадам-қадаммен/, /бағдарлама қанша жұмыс атқаратынын/, /деректер көбейген сайын/],
+      discrete: [/Логика/, /жиындар/, /графтар/, /комбинаторика/, /шарттардың/, /циклдердің/, /деректер құрылымдары/, /алгоритмдердің/],
+      linear: [/Векторлар мен матрицалар/, /массивтермен/, /деректер кестелерімен/, /экрандағы координаттармен/],
+    },
+  };
+  for (const lang of LANGS) {
+    const c = contents[lang].courses;
+    assert.deepEqual([c.calculus.title, c.discrete.title, c.linear.title], owner[lang].titles, `[${lang}] course names`);
+    for (const course of ['calculus', 'discrete', 'linear']) {
+      for (const re of owner[lang][course]) assert.match(c[course].text, re, `[${lang}] courses.${course}.text`);
+      // One short sentence: no second sentence, no numbers, grades or other added claims.
+      assert.equal(c[course].text.match(/[.!?](\s|$)/g)?.length, 1, `[${lang}] courses.${course}.text is one sentence`);
+      assert.doesNotMatch(c[course].text, /\d/, `[${lang}] courses.${course}.text has no numbers`);
+      assert.ok(c[course].text.length <= 160, `[${lang}] courses.${course}.text is short`);
+    }
+  }
+  for (const course of ['calculus', 'discrete', 'linear']) {
+    assert.match(template, new RegExp(`\\{\\{courses\\.${course}\\.title\\}\\}`));
+    assert.match(template, new RegExp(`\\{\\{courses\\.${course}\\.text\\}\\}`));
+  }
   // R-12: Synyp.kz f1 follows the source: "daily lessons and the teacher" (not "the teacher's work").
   assert.equal(contents.en.projects.synyp.f1, 'Parents follow the daily lessons and the teacher.');
   assert.doesNotMatch(contents.ru.projects.synyp.f1, /работ/);
@@ -415,7 +460,9 @@ test('U-30 [NFR-09, NFR-05, NFR-06] Montserrat is self-hosted: 9 WOFF2 files + O
   assert.match(licence, /SIL Open Font License, Version 1\.1/);
 
   const css = await readFile(path.join(ROOT, 'src', 'assets', 'css', 'main.css'), 'utf8');
-  const faces = [...css.matchAll(/@font-face\s*\{([^}]*)\}/g)].map((m) => m[1]);
+  // Iteration 4: the CSS also declares the local "Montserrat Fallback" faces (checked in U-34); this test checks the
+  // nine faces of the family "Montserrat" itself.
+  const faces = [...css.matchAll(/@font-face\s*\{([^}]*)\}/g)].map((m) => m[1]).filter((f) => /font-family:\s*"Montserrat";/.test(f));
   assert.equal(faces.length, 9, 'one @font-face per file');
   const seen = new Set();
   for (const face of faces) {
@@ -513,4 +560,124 @@ test('U-33 [H-03, NFR-06] cache busting: every CSS/JS link of every built page c
     const htaccess = await rf(path.join(out, '.htaccess'), 'utf8');
     assert.match(htaccess, /<FilesMatch "\\\.html\$">\s*Header set Cache-Control "no-cache"/);
   } finally { await rmDir(out, { recursive: true, force: true }); }
+});
+
+// ---------- iteration 4: animations and the decorated background ----------
+
+/** CSS without comments. */
+const stripComments = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '');
+/** The text of the block that starts at the first "{" after `start` (brace matching), and its end index. */
+function blockAt(css, start) {
+  const open = css.indexOf('{', start);
+  let depth = 0;
+  for (let i = open; i < css.length; i++) {
+    if (css[i] === '{') depth++;
+    else if (css[i] === '}' && --depth === 0) return { body: css.slice(open + 1, i), end: i + 1 };
+  }
+  throw new Error('unbalanced braces');
+}
+/** Seconds of a CSS time value ("0.7s", "150ms"). */
+const seconds = (t) => (t.endsWith('ms') ? parseFloat(t) / 1000 : parseFloat(t));
+
+test('U-35 [NFR-03, NFR-10, WCAG 2.2.2] CSS animations run once, end within 5 s, animate only opacity/transform; short hover transitions; reduced motion switches everything off', async () => {
+  const css = stripComments(await readFile(path.join(ROOT, 'src', 'assets', 'css', 'main.css'), 'utf8'));
+  const rmStart = css.indexOf('@media (prefers-reduced-motion: reduce)');
+  assert.ok(rmStart > 0, 'a prefers-reduced-motion: reduce block exists');
+  const reduced = blockAt(css, rmStart);
+  const normal = css.slice(0, rmStart) + css.slice(reduced.end);
+
+  // Nothing loops or pauses-and-repeats.
+  assert.doesNotMatch(css, /\binfinite\b|\balternate\b|animation-iteration-count:\s*(?!1\b)/, 'no endless or repeated animation');
+  // Keyframes animate only opacity and transform: no layout shift.
+  const keyframes = [...normal.matchAll(/@keyframes\s+([\w-]+)/g)];
+  assert.ok(keyframes.length >= 3, 'the new design has entrance animations');
+  const names = new Set();
+  for (const m of keyframes) {
+    names.add(m[1]);
+    const props = [...blockAt(normal, m.index).body.matchAll(/([\w-]+)\s*:/g)].map((p) => p[1]);
+    assert.ok(props.length > 0 && props.every((p) => p === 'opacity' || p === 'transform'), `@keyframes ${m[1]} animates ${props.join(', ')}`);
+  }
+  // Every animation: a known keyframe, one run, duration + delay <= 5 s (in fact <= 2 s).
+  const uses = [...normal.matchAll(/(?:^|[;{\s])animation:\s*([^;}]+)/g)].map((m) => m[1].trim()).filter((v) => v !== 'none');
+  assert.ok(uses.length >= 5, `animations found: ${uses.length}`);
+  for (const value of uses) {
+    const name = value.split(/\s+/).find((w) => names.has(w));
+    assert.ok(name, `animation "${value}" uses a declared @keyframes`);
+    const times = value.match(/\b\d*\.?\d+m?s\b/g) || [];
+    assert.ok(times.length >= 1, `animation "${value}" has a duration`);
+    const [duration, delay = '0s'] = times;
+    assert.ok(seconds(duration) + seconds(delay) <= 2, `animation "${value}" ends after ${seconds(duration) + seconds(delay)} s`);
+    assert.doesNotMatch(value, /\b(forwards|both)\b/, `animation "${value}": fill-mode backwards keeps the normal style as the end state`);
+  }
+  const delays = [...normal.matchAll(/animation-delay:\s*([^;}]+)/g)].map((m) => m[1].trim()).filter((v) => v !== 'inherit');
+  for (const d of delays) assert.ok(seconds(d) + 0.7 <= 2, `animation-delay ${d} too long`);
+  // Transitions (hover / focus only): short and never on layout properties.
+  const transitions = [...normal.matchAll(/(?:^|[;{\s])transition:\s*([^;}]+)/g)].map((m) => m[1].trim());
+  assert.ok(transitions.length >= 3, 'hover transitions exist');
+  for (const value of transitions) {
+    for (const part of value.split(',')) {
+      const [prop] = part.trim().split(/\s+/);
+      assert.match(prop, /^(transform|opacity|box-shadow|background-color|border-color|color)$/, `transition of "${prop}" may move the layout`);
+      for (const t of part.match(/\b\d*\.?\d+m?s\b/g) || []) assert.ok(seconds(t) <= 0.5, `transition "${part.trim()}" longer than 0.5 s`);
+    }
+  }
+  // Reduced motion: every animation and transition is off for every element and pseudo-element, smooth scrolling too.
+  assert.match(reduced.body, /\*,\s*\*::before,\s*\*::after\s*\{\s*animation:\s*none\s*!important;\s*transition:\s*none\s*!important;\s*\}/);
+  assert.match(reduced.body, /html\s*\{\s*scroll-behavior:\s*auto;\s*\}/);
+  // Hover lifts are not movements either under reduced motion.
+  for (const sel of ['.card:hover', '.timeline__item:hover', '.button:hover']) assert.ok(reduced.body.includes(sel), `${sel} not moved under reduced motion`);
+  assert.match(reduced.body, /\{\s*transform:\s*none;\s*\}/);
+});
+
+/** Parse "#rrggbb" or "rgba(r, g, b, a)" into { r, g, b, a }. */
+function parseColor(value) {
+  const hex = value.match(/^#([0-9a-f]{6})$/i);
+  if (hex) return { r: parseInt(hex[1].slice(0, 2), 16), g: parseInt(hex[1].slice(2, 4), 16), b: parseInt(hex[1].slice(4, 6), 16), a: 1 };
+  const m = value.match(/^rgba?\(([^)]+)\)$/);
+  assert.ok(m, `colour "${value}"`);
+  const [r, g, b, a = 1] = m[1].split(',').map((x) => Number(x.trim()));
+  return { r, g, b, a };
+}
+const over = (top, bottom) => ({ r: top.r * top.a + bottom.r * (1 - top.a), g: top.g * top.a + bottom.g * (1 - top.a), b: top.b * top.a + bottom.b * (1 - top.a), a: 1 });
+function luminance({ r, g, b }) {
+  const ch = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  return 0.2126 * ch(r) + 0.7152 * ch(g) + 0.0722 * ch(b);
+}
+const contrast = (a, b) => { const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+
+test('U-36 [NFR-03, NFR-10] decorated background stays light: text colours keep >= 4.5:1 on the worst case of the aurora tints and rings (also overlapping), with and without a frosted card', async () => {
+  const css = await readFile(path.join(ROOT, 'src', 'assets', 'css', 'main.css'), 'utf8');
+  const token = (name) => {
+    const m = css.match(new RegExp(`--${name}:\\s*(#[0-9a-f]{6}|rgba?\\([^)]+\\))`, 'i'));
+    assert.ok(m, `--${name} declared`);
+    return parseColor(m[1]);
+  };
+  const bg = token('bg');
+  const decorations = ['tint-mint', 'tint-sky', 'tint-lavender', 'ring', 'ring-soft', 'ring-lavender'].map((n) => [n, token(n)]);
+  // Every colour used by the aurora and ring layers is one of these tokens (no other colour sneaks in).
+  const layers = [...css.matchAll(/body::(before|after)\s*\{([^}]*)\}/g)].map((m) => m[2]).join('\n');
+  assert.doesNotMatch(layers.replace(/rgba?\(0, 0, 0, 0\)/g, ''), /#[0-9a-f]{3,6}\b|rgba?\(/i, 'decoration colours come only from the tokens');
+  // Worst case: every single decoration, and every pair stacked on each other, at full strength over the page colour.
+  const backgrounds = [['bg', bg]];
+  for (const [n1, c1] of decorations) {
+    backgrounds.push([n1, over(c1, bg)]);
+    for (const [n2, c2] of decorations) if (n1 !== n2) backgrounds.push([`${n1}+${n2}`, over(c2, over(c1, bg))]);
+  }
+  const glass = token('glass');
+  const glassHeader = token('glass-header');
+  const texts = ['text', 'muted', 'accent-strong'].map((n) => [n, token(n)]);
+  let worst = Infinity;
+  for (const [where, back] of backgrounds) {
+    assert.ok(luminance(back) > 0.6, `${where}: background stays light (luminance ${luminance(back).toFixed(3)})`);
+    for (const surface of [['page', back], ['frosted card', over(glass, back)], ['header/footer', over(glassHeader, back)]]) {
+      for (const [name, colour] of texts) {
+        const ratio = contrast(colour, surface[1]);
+        worst = Math.min(worst, ratio);
+        assert.ok(ratio >= 4.5, `--${name} on ${surface[0]} over ${where}: ${ratio.toFixed(2)}:1`);
+      }
+    }
+  }
+  // White text on the teal accent (primary button, current language) is unchanged.
+  assert.ok(contrast({ r: 255, g: 255, b: 255 }, token('accent')) >= 4.5);
+  assert.ok(worst >= 4.5, `worst case ${worst.toFixed(2)}:1`);
 });

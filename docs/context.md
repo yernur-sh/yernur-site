@@ -14,7 +14,14 @@ InfinityFree free subdomain over HTTPS; at least 12 executed tests; no login (no
 - University: KBTU (Kazakh-British Technical University), major Information Systems.
 - Previous school: School No. 264, Kyzylorda.
 - Completed courses named by the owner: Object-Oriented Programming, Computer Networks, Principles of Programming
-  (they taught networking and code structure). No other courses may be added.
+  (together they taught networking and code structure), and (owner statement, 5 December 2026) Calculus, Discrete
+  Mathematics and Linear Algebra, each with the owner's own sentence on how it helped in programming:
+  - Calculus: taught me to think about change and limits step by step; it helps me reason about how much work a
+    program does as the data grows.
+  - Discrete Mathematics: logic, sets, graphs and counting; the base for conditions, loops, data structures and
+    algorithms.
+  - Linear Algebra: vectors and matrices; I use the same thinking for arrays, tables of data and screen coordinates.
+  These six are the only courses; no other courses or per-course claims may be added.
 - Hobbies: running, video games, coding.
 - Achievement: 2nd place at the "Inofest" innovation competition in Kyzylorda together with twin brother
   Shakhar Yelnur; cash prize (amount not published).
@@ -29,17 +36,17 @@ InfinityFree free subdomain over HTTPS; at least 12 executed tests; no login (no
 
 ## Never publish
 Phone, address, e-mail, grades, documents, IDs, photos (none supplied), prize amount, other people's names
-except the twin brother, any client names other than Synyp.kz, user data from Synyp.kz.
+except the twin brother Shakhar Yelnur (named with his consent, only for the joint Inofest result), any client names other than Synyp.kz, user data from Synyp.kz.
 
-## Twin rule
-The twin brother's site is a light, multi-page "sketchbook" site (warm paper and ink, blue ink, hand-drawn SVG
-decorations, notebook grid) with runtime JSON translations. Owner decision after the review of the deployed site
-(run 6): this site is also light and multi-page, but it must not use any of the twin's ideas. It differs in:
-clean minimalist look (white / very light grey, dark grey text, one teal accent, simple cards with thin borders,
-soft shadows and rounded corners, Montserrat), no paper texture, ink colours, grid or hand-drawn decorations;
-languages pre-rendered by a small Node build script into /kk/, /ru/, /en/ folders (no JavaScript needed to read
-content, no runtime JSON), English as the default language at "/", a chronological journey page and a
-project-request form. The earlier dark "terminal / build log" one-page design was removed at the owner's request.
+## Originality and design decisions (owner)
+The assignment fails identical or very similar personal websites, so the design, texts and code are written for
+this site only. Owner decisions: light, calm look (very light grey page, dark grey text, one teal accent, Montserrat;
+since iteration 4, 5 December 2026, also a soft "aurora" background of blurred light mint / sky blue / pale
+lavender shapes, thin geometric rings, frosted semi-transparent cards and gentle one-time or hover animations); no
+paper or notebook look, ink colours, hand-drawn doodles or handwriting font; languages pre-rendered by a small Node
+build script into /kk/, /ru/, /en/ folders (no JavaScript needed to read content), English as the default language
+at "/", a chronological journey page and a project-request form. The earlier dark "terminal / build log" one-page
+design was removed at the owner's request (run 6).
 
 ## Technical constraints
 - Output is static HTML in dist/ (InfinityFree free plan; no PHP, no database, no e-mail sending).
