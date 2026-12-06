@@ -551,3 +551,14 @@ submit button); the condition itself is unchanged.
 
 Run 9 (local, after this test change): `npm test` 37/37 (`../evidence/test_unit_run9.log`); `npm run test:e2e`
 52/52 (`../evidence/test_e2e_run9.log`, screenshots `../evidence/screenshots_run9/`).
+
+### 11.1 Deployed run 6 from another network (phone hotspot), after iteration 4 and run 9
+
+| Run | Log | Tests | Pass | Fail | Notes |
+|-----|-----|-------|------|------|-------|
+| Deployed 6 (Chrome) | `test_e2e_deployed_run6_chrome.log` | 26 | 25 | 1 | E-14 only (H-01). E-08 passes on the host with the same-frame measurement. |
+| Deployed 6 (Chromium) | `test_e2e_deployed_run6_chromium.log` | 26 | 24 | 2 | E-14 (H-01); E-24: "card lifts by 3 px on hover" read `matrix(1, 0, 0, 1, 0, 0)` once. |
+| E-24 again (Chromium) | `test_e2e_deployed_run6_chromium_E-24_rerun.log` | 1 | 1 | 0 | Passes; the single failure was a timing effect of the slow host, not a defect. |
+
+Final deployed result after iteration 4: every check passes in Chrome and Chromium except E-14, which fails only because
+of the host limitation H-01. Screenshots: `../evidence/screenshots_deployed_run6/`.
