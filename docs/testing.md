@@ -526,3 +526,28 @@ page and the 404 page), `src/template.html` (`{{@fontPreloads}}`, `site.js` with
 | NFR-09 (preloads = fonts used, metric-matched fallback, no other language first) | U-34, E-22, E-26 |
 | NFR-10 (light decorated style, gentle animations, no terminal look) | U-23, U-31, U-35, U-36, E-23, E-24 |
 | R-01 (documents describe only this site) | review of `AGENTS.md`, `README.md`, `docs/context.md`, `docs/design.md`, `docs/requirements.md` |
+
+## 11. Deployed site after iteration 4 and run 9
+
+Built with `SITE_URL=https://yernur-sh.infinityfreeapp.com npm run build:deploy` (commit 7f4be17) and uploaded with the
+File Manager. Checked in a fresh browser: `main.css?v=ce4d846d3a`, font stack starts with Montserrat and
+"Montserrat Fallback", light background, HTML `Cache-Control: no-cache`.
+
+| Run | Log | Tests | Pass | Fail | Notes |
+|-----|-----|-------|------|------|-------|
+| Deployed 4 (Chrome) | `test_e2e_deployed_run4_chrome.log` | 26 | 24 | 2 | E-14 (H-01). E-08: "description error is right under the field" (see below). |
+| Deployed 4 (Chromium) | `test_e2e_deployed_run4_chromium.log` | 26 | 1 | 25 | 25 × `page.goto: Timeout 30000ms`: the host stopped answering this computer (H-03). Not a site result. |
+| E-08 again (Chrome) and Deployed 5 (Chromium) | `test_e2e_deployed_run4_chrome_E-08_rerun.log`, `test_e2e_deployed_run5_chromium.log` | 26 + 26 | 0 | 0 | All tests cancelled: the host check before the tests timed out. |
+
+H-03 in more detail: after many test requests in a short time, InfinityFree stopped answering requests from this
+computer for several hours (both subdomains timed out with `curl` while GitHub answered), but the site opened normally
+on a phone on another network at the same time. The deployed runs could therefore not be repeated from this computer.
+
+E-08 cause: the check read the bounding box of the field and of its error message one after the other. On the slow
+host the one-time entrance animation (`rise`, about 1 s) of the section was still running, so the two boxes could
+come from different frames. This is a measuring error of the test, not a layout defect: both elements move together.
+The test now reads both boxes in the same frame with one `getBoundingClientRect` call (also for the warning and the
+submit button); the condition itself is unchanged.
+
+Run 9 (local, after this test change): `npm test` 37/37 (`../evidence/test_unit_run9.log`); `npm run test:e2e`
+52/52 (`../evidence/test_e2e_run9.log`, screenshots `../evidence/screenshots_run9/`).

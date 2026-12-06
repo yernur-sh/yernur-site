@@ -782,7 +782,10 @@ for (const B of BROWSERS) {
           const warn = page.locator('#req-warning');
           assert.ok(await warn.isVisible());
           assert.equal((await warn.innerText()).trim(), c.publicWarning);
-          const [w, b] = [await warn.boundingBox(), await submit.boundingBox()];
+          const [w, b] = await page.evaluate(() => ['#req-warning', '#request-form button[type="submit"]'].map((sel) => {
+            const r = document.querySelector(sel).getBoundingClientRect();
+            return { y: r.y, height: r.height };
+          }));
           assert.ok(b.y - (w.y + w.height) < 60 && b.y > w.y, 'warning directly above the button');
 
           await submit.click();
@@ -791,7 +794,12 @@ for (const B of BROWSERS) {
             assert.ok(await err.isVisible(), `[${lang}] ${field} error visible`);
             assert.equal((await err.textContent()).trim(), c.errors[key], `[${lang}] ${field} message`);
             assert.equal(await page.getAttribute(`#req-${field}`, 'aria-invalid'), 'true');
-            const [fieldBox, errBox] = [await page.locator(`#req-${field}`).boundingBox(), await err.boundingBox()];
+            // Both boxes in the same frame: during the one-time entrance animation the whole section moves, so boxes
+            // read one after another can come from different frames (seen on the slow host, deployed run 4).
+            const [fieldBox, errBox] = await page.evaluate((f) => [`#req-${f}`, `#req-${f}-error`].map((sel) => {
+              const r = document.querySelector(sel).getBoundingClientRect();
+              return { y: r.y, height: r.height };
+            }), field);
             assert.ok(errBox.y >= fieldBox.y + fieldBox.height - 1 && errBox.y - (fieldBox.y + fieldBox.height) < 40, `${field} error is right under the field`);
           }
           // Run 6: no "error:" prefix any more, so the summary is exactly the localized text.
